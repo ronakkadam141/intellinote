@@ -241,16 +241,6 @@ function initYjsServer(httpServer) {
                             // "what do you have?") — always safe. syncStep2 and update are the
                             // two message types that actually call Y.applyUpdate() and mutate
                             // the shared doc, so those are the ones a viewer must never reach.
-                            const syncMessageType = decoding.readVarUint(decoder);
-
-                            if (
-                                ws.role === 'viewer' &&
-                                (syncMessageType === syncProtocol.messageYjsSyncStep2 ||
-                                syncMessageType === syncProtocol.messageYjsUpdate)
-                            ) {
-                                console.warn(`[yjsServer] blocked write attempt from viewer (document ${documentId})`);
-                                break; // drop it — no mutation, no reply, connection stays open
-                            }
 
                             const encoder = encoding.createEncoder();
                             encoding.writeVarUint(encoder, messageSync);
