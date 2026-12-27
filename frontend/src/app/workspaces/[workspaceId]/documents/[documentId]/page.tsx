@@ -26,7 +26,7 @@ interface DocumentDetail {
 
 const YJS_FIELD_NAME = "default";
 const TITLE_AUTOSAVE_DELAY_MS = 1500;
-const SYNC_TIMEOUT_MS = 4000;
+const SYNC_TIMEOUT_MS = 10000;
 const MAX_CONNECT_ATTEMPTS = 4;
 
 const TEXT_ACTIONS = [
@@ -373,7 +373,7 @@ function DocumentEditorContent() {
                 const p = new WebsocketProvider(`${wsBase}/ws`, documentId, ydoc, {
                     params: { ticket },
                     connect: true,
-                    resyncInterval: -1,
+                    resyncInterval: 2000,
                     shouldReconnect: () => false,
                     awareness,
                 });
@@ -410,6 +410,8 @@ function DocumentEditorContent() {
 
                 p.on("sync", (isSynced: boolean) => {
                     if (isSynced) {
+                        setError(null);
+                        setConnectionStatus("connected");
                         sessionStorage.removeItem(retryKey);
                         if (syncTimeout) {
                             clearTimeout(syncTimeout);
