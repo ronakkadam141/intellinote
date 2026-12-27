@@ -31,7 +31,7 @@ module.exports = {
     
     AI_PROVIDER: process.env.AI_PROVIDER || 'gemini',
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+    GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     
     CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
     CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,

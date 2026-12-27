@@ -67,7 +67,7 @@ async function generateText({ prompt }) {
     }
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
-
+    const started = Date.now();
     let response;
     try {
         response = await withRetry(() =>
@@ -88,6 +88,8 @@ async function generateText({ prompt }) {
     }
 
     const data = await response.json();
+    const usage = data.usageMetadata;
+    console.log('[Gemini]', Date.now() - started, 'ms, thought tokens:', usage?.thoughtsTokenCount ?? 0, 'output tokens:', usage?.candidatesTokenCount);
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
 
     if (!text) {
