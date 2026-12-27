@@ -176,11 +176,12 @@ function initYjsServer(httpServer) {
         const ticket = typeof query.ticket === 'string' ? query.ticket : null;
         const entry = ticket ? consumeTicket(ticket) : null;
 
-        wss.handleUpgrade(request, socket, head, (ws) => {
         if (!entry || entry.documentId !== documentId) {
-                ws.close(4401, 'Invalid or expired ticket');
-                return;
-            }
+            socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+            return;
+        }
+
+        wss.handleUpgrade(request, socket, head, (ws) => {
             wss.emit('connection', ws, request, entry);
         });
     });
