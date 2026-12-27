@@ -189,8 +189,12 @@ function initYjsServer(httpServer) {
         try {
             console.log('[yjsServer] connection event fired', ticketEntry);
             const { documentId } = ticketEntry;
-
+            
+            const early = [];
+            const buffer = (data) => early.push(data);
+            ws.on('message', buffer);
             const room = await getOrCreateRoom(documentId);
+            if (ws.readyState !== ws.OPEN) return evictRoomIfEmpty(documentId, room);
             console.log('[yjsServer] room ready, conns before add:', room.conns.size);
 
             room.conns.add(ws);
@@ -226,7 +230,7 @@ function initYjsServer(httpServer) {
                 ws.send(encoding.toUint8Array(awarenessEncoder));
             }
 
-            ws.on('message', (data) => {
+            const onMessage = (data) => {
                 try {
                     console.log('[yjsServer] message received, byteLength:', data.length ?? data.byteLength);
                     const buf = new Uint8Array(data);
@@ -235,12 +239,10 @@ function initYjsServer(httpServer) {
                     console.log('[yjsServer] messageType:', messageType);
 
                     switch (messageType) {
-                        case messageSync: {
-                            // Peek the inner sync-message subtype BEFORE letting the library
-                            // mutate anything. syncStep1 is a read-only handshake (client asking
-                            // "what do you have?") — always safe. syncStep2 and update are the
-                            // two message types that actually call Y.applyUpdate() and mutate
-                            // the shared doc, so those are the ones a viewer must never reach.
+                            case messageSync: {
+                            const syncMessageType = decoding.readVarUint(decoder);
+                            const isWrite = syncMessageType !== syncProtocol.messageYjsSyncStep1;
+                            if (isWrite && ws.role !== 'owner' && ws.role !== 'editor') break;
 
                             const encoder = encoding.createEncoder();
                             encoding.writeVarUint(encoder, messageSync);
@@ -281,7 +283,11 @@ function initYjsServer(httpServer) {
                 } catch (err) {
                     console.error(`[yjsServer] Error handling message for document ${documentId}:`, err.stack || err);
                 }
-            });
+            };
+
+            ws.off('message', buffer);
+            ws.on('message', onMessage);
+            early.forEach(onMessage);
 
             ws.on('close', (code, reason) => {
                 console.log('[yjsServer] ws closed, code:', code, 'reason:', reason?.toString());
