@@ -106,7 +106,7 @@ async function generateFromImage({ prompt, imageUrl }) {
 
     let imageResponse;
     try {
-        imageResponse = await fetchWithTimeout(imageUrl, {});
+        imageResponse = await fetchWithTimeout(imageUrl, {redirect: 'error' });
     } catch (err) {
         // Fixes a pre-existing gap: this fetch previously had no try/catch,
         // so a network failure here threw a raw TypeError with no .code —
