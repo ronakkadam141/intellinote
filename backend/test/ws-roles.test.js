@@ -69,9 +69,8 @@ async function connect(token) {
     return { ws, doc };
 }
 
-// Sends one raw write, then asks the server (via a fresh client) whether it kept it.
-async function writeReachesServer(token, kind) {
-    const writer = await connect(token);
+// Sends one raw write on an existing socket, then asks a fresh client whether the server kept it.
+async function send(writer, kind) {
     const key = crypto.randomUUID();
     const before = Y.encodeStateVector(writer.doc);
     writer.doc.getMap('role-test').set(key, true);
@@ -80,12 +79,28 @@ async function writeReachesServer(token, kind) {
         else sync.writeSyncStep2(e, writer.doc, before);
     }));
     await sleep(1500);
-    writer.ws.close();
 
     const reader = await connect(OWNER_TOKEN);
     const stored = reader.doc.getMap('role-test').has(key);
     reader.ws.close();
     return stored;
+}
+
+async function writeReachesServer(token, kind) {
+    const writer = await connect(token);
+    const stored = await send(writer, kind);
+    writer.ws.close();
+    return stored;
+}
+
+async function members(token, path, options) {
+    const res = await fetch(`${API}/api/workspaces/${WORKSPACE_ID}/members${path}`, {
+        ...options,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(`${res.status} ${JSON.stringify(body)}`);
+    return body.data;
 }
 
 for (const kind of ['update', 'syncStep2']) {
@@ -109,4 +124,26 @@ test('used ticket is refused', { timeout: 20000 }, async () => {
     await new Promise((resolve) => { first.onopen = resolve; });
     assert.equal(await refused(open(ticket)), true);
     first.close();
+});
+
+test('downgraded editor loses write access at once', { timeout: 90000 }, async (t) => {
+    const { userId } = await members(VIEWER_TOKEN, '/me');
+    const list = await members(OWNER_TOKEN, '');
+    const { memberId } = list.members.find((m) => m.user.id === userId);
+    const setRole = (role) =>
+        members(OWNER_TOKEN, `/${memberId}/role`, { method: 'PATCH', body: JSON.stringify({ role }) });
+
+    await setRole('editor');
+    // Restores the account if a step fails; "role unchanged" is ignored.
+    t.after(() => setRole('viewer').catch(() => {}));
+
+    const live = await connect(VIEWER_TOKEN);
+    assert.equal(await send(live, 'update'), true, 'control: editor can write');
+    const unusedTicket = await getTicket(VIEWER_TOKEN);
+
+    await setRole('viewer');
+
+    assert.equal(await send(live, 'update'), false, 'open socket can still write');
+    assert.equal(await refused(open(unusedTicket)), true, 'old ticket still works');
+    assert.notEqual(live.ws.readyState, WebSocket.OPEN, 'socket was not closed');
 });

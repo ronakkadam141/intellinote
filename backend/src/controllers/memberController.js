@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const WorkspaceMember = require('../models/WorkspaceMember');
+const { revokeAccess } = require('../lib/yjsServer');
 
 /*
  * count number of owners in a workspace
@@ -208,6 +209,8 @@ const updateMemberRole = async(req,res,next)=>{
 
         await targetMembership.save();
 
+        revokeAccess(workspaceId, targetMembership.userId);        
+
         return res.status(200).json({
             success:true,
             data:{
@@ -284,6 +287,8 @@ const removeMember = async(req,res,next)=>{
         }
 
         await WorkspaceMember.deleteOne({ _id:memberId});
+        
+        revokeAccess(workspaceId, targetMembership.userId);
 
         return res.status(200).json({
             success:true,
@@ -335,6 +340,8 @@ const leaveWorkspace= async(req , res, next)=>{
 
         await WorkspaceMember.deleteOne({_id:req.workspaceMember.id});
         
+        revokeAccess(workspaceId, req.user.id);
+
         return res.status(200).json({
             success:true,
             data:{

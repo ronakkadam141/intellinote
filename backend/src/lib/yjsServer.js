@@ -10,7 +10,7 @@ const { yDocToProsemirrorJSON, prosemirrorJSONToYDoc } = require('y-prosemirror'
 // Point this at wherever that schema is defined/exported in your project.
 const { schema } = require('../prosemirror/schema');
 const Document = require('../models/Document');
-const { consumeTicket } = require('./wsTicketStore');
+const { consumeTicket,revokeTickets } = require('./wsTicketStore');
 
 const messageSync = 0;
 const messageAwareness = 1;
@@ -161,8 +161,18 @@ function evictRoomIfEmpty(documentId, room) {
             }
         });
 }
+let wss;
+function revokeAccess(workspaceId, userId) {
+    revokeTickets(workspaceId, userId);
+    wss?.clients.forEach((ws) => {
+        if (ws.workspaceId === String(workspaceId) && ws.userId === String(userId)) {
+            ws.role = null;
+            ws.terminate();
+        }
+    });
+}
 function initYjsServer(httpServer) {
-    const wss = new WebSocketServer({ noServer: true });
+    wss = new WebSocketServer({ noServer: true });
     startHeartbeat(wss);
     httpServer.on('upgrade', (request, socket, head) => {
         const { pathname, query } = parseUrl(request.url, true);
@@ -194,6 +204,8 @@ function initYjsServer(httpServer) {
             const early = [];
             const buffer = (data) => early.push(data);
             ws.on('message', buffer);
+            ws.userId = String(ticketEntry.userId);
+            ws.workspaceId = String(ticketEntry.workspaceId);
             const room = await getOrCreateRoom(documentId);
             if (ws.readyState !== ws.OPEN) return evictRoomIfEmpty(documentId, room);
             console.log('[yjsServer] room ready, conns before add:', room.conns.size);
@@ -314,4 +326,4 @@ function initYjsServer(httpServer) {
     return wss;
 }
 
-module.exports = { initYjsServer };
+module.exports = { initYjsServer ,revokeAccess};

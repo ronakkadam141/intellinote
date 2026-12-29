@@ -46,6 +46,13 @@ function consumeTicket(ticket){
     return entry;
 }
 
+function revokeTickets(workspaceId, userId) {
+    for (const [ticket, entry] of tickets) {
+        if (String(entry.workspaceId) === String(workspaceId) && String(entry.userId) === String(userId)) {
+            tickets.delete(ticket);
+        }
+    }
+}
 setInterval(()=>{
     const now = Date.now();
 
@@ -54,4 +61,4 @@ setInterval(()=>{
     }
 },60*1000).unref();
 
-module.exports = {createTicket,consumeTicket};
+module.exports = {createTicket,consumeTicket,revokeTickets};
