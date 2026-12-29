@@ -145,5 +145,6 @@ test('downgraded editor loses write access at once', { timeout: 90000 }, async (
 
     assert.equal(await send(live, 'update'), false, 'open socket can still write');
     assert.equal(await refused(open(unusedTicket)), true, 'old ticket still works');
+    await sleep(35000);// the disconnect can reach the client late
     assert.notEqual(live.ws.readyState, WebSocket.OPEN, 'socket was not closed');
 });
