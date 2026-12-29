@@ -167,7 +167,7 @@ function revokeAccess(workspaceId, userId) {
     wss?.clients.forEach((ws) => {
         if (ws.workspaceId === String(workspaceId) && ws.userId === String(userId)) {
             ws.role = null;
-            ws.terminate();
+            ws.close(4403, 'Access changed');
         }
     });
 }
