@@ -774,3 +774,9 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .add-menu button:hover { background: var(--border); }
 
 .member-left { display: flex; align-items: center; gap: 0.6rem; }
+.app-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--border); }
+.app-bar-user { display: flex; align-items: center; gap: 0.75rem; }
+.workspace-new { align-items: center; justify-content: center; min-height: 72px; border-style: dashed; background: transparent; color: var(--text-muted); cursor: pointer; }
+.workspace-new-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.workspace-new-form > div { flex: 1; min-width: 200px; }
+.workspace-new-form input { width: 100%; }
