@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
 import SparkleIcon from "@/components/icons/SparkleIcon";
 interface FolderNode {
     id: string;
@@ -14,15 +15,6 @@ interface DocNode {
     id: string;
     title: string;
     folderId: string | null;
-}
-
-function SearchIcon() {
-    return (
-        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <circle cx="7" cy="7" r="4.5" />
-            <line x1="10.5" y1="10.5" x2="14" y2="14" />
-        </svg>
-    );
 }
 
 function FolderIcon() {
@@ -45,6 +37,7 @@ function DocIcon() {
 export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string }) {
     const params = useParams<{ documentId?: string }>();
     const activeDocumentId = params?.documentId;
+    const { logout } = useAuth();
 
     const [workspaceName, setWorkspaceName] = useState<string | null>(null);
     const [memberCount, setMemberCount] = useState<number | null>(null);
@@ -109,6 +102,15 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    useEffect(() => {
+        function reload() {
+            loadedKeysRef.current.clear();
+            ['root', ...expandedFolders].forEach(loadChildren);
+        }
+        window.addEventListener('tree-changed', reload);
+        return () => window.removeEventListener('tree-changed', reload);
+    }, [expandedFolders, loadChildren]);
+
     function toggleFolder(folderId: string) {
         setExpandedFolders((prev) => {
             const next = new Set(prev);
@@ -142,10 +144,6 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
             } else {
                 await apiClient.post(`/api/workspaces/${workspaceId}/documents`, { title: name });
             }
-            loadedKeysRef.current.delete('root');
-            setFoldersByParent((prev) => { const next = { ...prev }; delete next['root']; return next; });
-            setDocsByParent((prev) => { const next = { ...prev }; delete next['root']; return next; });
-            loadChildren('root');
             setCreatingType(null);
             setCreateName("");
         } catch {
@@ -209,11 +207,6 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 <span className="sidebar-brand-name">IntelliNote</span>
             </div>
 
-            <div className="sidebar-search" title="Search isn't wired up yet">
-                <SearchIcon />
-                <span>Search workspace…</span>
-            </div>
-
             <div className="sidebar-workspace-row">
                 <Link href="/workspaces" className="section-label sidebar-workspace-link" style={{ margin: 0 }}>
                     {workspaceName ?? '…'}
@@ -261,9 +254,10 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 {renderLevel('root', 0)}
             </div>
 
-            {memberCount != null && (
-                <div className="sidebar-footer">{memberCount} member{memberCount === 1 ? '' : 's'}</div>
-            )}
+            <div className="sidebar-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>{memberCount != null && `${memberCount} member${memberCount === 1 ? '' : 's'}`}</span>
+                <button type="button" className="btn-secondary" onClick={logout}>Log out</button>
+            </div>
         </aside>
     );
 }

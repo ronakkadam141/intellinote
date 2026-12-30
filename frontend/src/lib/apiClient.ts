@@ -73,6 +73,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         throw new ApiError(json.error.message, json.error.code, res.status);
     }
 
+    // Tells the sidebar and lists to refresh after a folder or document changes.
+    if (options.method !== "GET" && /\/(folders|documents)(\/[^/]+)?(\/(unarchive|permanent))?$/.test(path)) {
+        window.dispatchEvent(new Event("tree-changed"));
+    }
+
     return json.data;
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useState, FormEvent } from "react";
 import Link from "next/link";
 import RequireAuth from "@/components/RequireAuth";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { useAuth } from "@/context/AuthContext";
 import SparkleIcon from "@/components/icons/SparkleIcon";
 
 interface Workspace {
@@ -24,6 +25,7 @@ function initialsFor(name: string): string {
 }
 
 function WorkspacesContent() {
+    const { logout } = useAuth();
     const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -79,6 +81,8 @@ function WorkspacesContent() {
                 <div className="sidebar-logo"><SparkleIcon /></div>
                 <span className="sidebar-brand-name">IntelliNote</span>
             </div>
+
+            <button type="button" className="btn-secondary" onClick={logout} style={{ float: "right" }}>Log out</button>
 
             <h1 style={{ marginTop: "2rem" }}>Your workspaces</h1>
 

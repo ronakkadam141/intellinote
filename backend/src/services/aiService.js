@@ -36,6 +36,8 @@ function getActiveProvider() {
     return provider;
 }
 
+const PLAIN_TEXT = 'Reply in plain text with no Markdown and no introduction. Start any list line with "- ".';
+
 async function runTextAction({ action, text, context }) {
     const buildPrompt = ACTION_PROMPTS[action];
 
@@ -45,9 +47,9 @@ async function runTextAction({ action, text, context }) {
         throw err;
     }
 
-    const prompt = context
+    const prompt = `${PLAIN_TEXT}\n\n` + (context
         ? `${buildPrompt(text)}\n\nAdditional surrounding context (for reference only):\n${context}`
-        : buildPrompt(text);
+        : buildPrompt(text));
 
     const provider = getActiveProvider();
     return provider.generateText({ prompt });
@@ -70,7 +72,7 @@ async function runImageAction({ action, imageUrl }) {
         throw err;
     }
 
-    return provider.generateFromImage({ prompt: buildPrompt(), imageUrl });
+    return provider.generateFromImage({ prompt: `${PLAIN_TEXT}\n\n${buildPrompt()}`, imageUrl });
 }
 
 module.exports = { runTextAction, runImageAction, VALID_ACTIONS, VALID_IMAGE_ACTIONS };

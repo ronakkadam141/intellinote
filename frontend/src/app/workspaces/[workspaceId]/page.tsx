@@ -198,6 +198,7 @@ function WorkspaceHomeContent() {
             .then(([folderRes, docRes, trail, memberRes, membersListRes, workspaceRes]) => {
                 setMembers(sortMembers(membersListRes.members));
                 if (!cancelled) {
+                    setError(null);
                     setFolders(folderRes.folders);
                     setDocuments(docRes.documents);
                     setBreadcrumbs(trail);
@@ -240,6 +241,12 @@ function WorkspaceHomeContent() {
         document.addEventListener("mousedown", handleAddMenuOutside);
         return () => document.removeEventListener("mousedown", handleAddMenuOutside);
     }, []);
+
+    useEffect(() => {
+        const onChange = () => { refreshActiveView(); };
+        window.addEventListener("tree-changed", onChange);
+        return () => window.removeEventListener("tree-changed", onChange);
+    });
 
     async function handleCreateFolder(e: SyntheticEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -498,7 +505,7 @@ function WorkspaceHomeContent() {
                 />
             );
         }
-        return <a href={href}>{label}</a>;
+        return <Link href={href}>{label}</Link>;
     }
 
     async function loadArchivedItems() {
@@ -764,7 +771,6 @@ function WorkspaceHomeContent() {
     return (
 
         <div className="page-container">
-            <div className="page-container">
                 <Link href="/workspaces" className="back-link">← All workspaces</Link>
 
                 <h1 style={{ marginTop: "0.6rem" }}>{workspaceName || "Workspace"}</h1>
@@ -772,7 +778,7 @@ function WorkspaceHomeContent() {
 
                 {activeFolderId && (
                     <div className="breadcrumb" style={{ marginTop: "0.5rem" }}>
-                        <a href={`/workspaces/${workspaceId}`} className="breadcrumb-link">Root</a>
+                        <Link href={`/workspaces/${workspaceId}`} className="breadcrumb-link">Root</Link>
                         {breadcrumbs.map((crumb, index) => {
                             const isCurrent = index === breadcrumbs.length - 1;
                             return (
@@ -781,7 +787,7 @@ function WorkspaceHomeContent() {
                                     {isCurrent ? (
                                         <span className="breadcrumb-current">{crumb.name}</span>
                                     ) : (
-                                        <a href={`/workspaces/${workspaceId}?folderId=${crumb.id}`} className="breadcrumb-link">{crumb.name}</a>
+                                        <Link href={`/workspaces/${workspaceId}?folderId=${crumb.id}`} className="breadcrumb-link">{crumb.name}</Link>
                                     )}
                                 </span>
                             );
@@ -902,14 +908,9 @@ function WorkspaceHomeContent() {
                 {inviteError && <p className="error-text" style={{ marginTop: "0.4rem" }}>{inviteError}</p>}
                 {inviteSuccess && <p className="muted" style={{ marginTop: "0.4rem" }}>{inviteSuccess}</p>}
                 <p className="section-label">Contents</p>
-                {folders.length === 0 && documents.length === 0 ? (
-                    <div className="callout">
-                        <p style={{ margin: "0 0 0.25rem", fontFamily: "var(--font-display)", fontSize: "15px" }}>Nothing here yet</p>
-                        <p className="muted" style={{ margin: 0 }}>
-                            Create a folder to organize documents, or jump straight into a new document below.
-                        </p>
-                    </div>
-                ) : (
+                {folders.length === 0 && documents.length === 0 && (
+                    <p className="muted">Nothing here yet.</p>
+                )}
                     <div className="content-grid">
                         {folders.map((f) => (
                             <div key={f.id} className="content-card">
@@ -933,7 +934,7 @@ function WorkspaceHomeContent() {
                             </div>
                         ))}
 
-                        <div style={{ position: "relative" }} ref={addMenuRef}>
+                        {canEdit && <div style={{ position: "relative" }} ref={addMenuRef}>
                             <button type="button" className="add-tile" onClick={() => setAddMenuOpen((v) => !v)}>
                                 + New
                             </button>
@@ -943,32 +944,8 @@ function WorkspaceHomeContent() {
                                     <button type="button" onClick={() => { setCreatingType("document"); setAddMenuOpen(false); }}>New document</button>
                                 </div>
                             )}
-                        </div>
+                        </div>}
                     </div>
-                    
-                )}
-
-                {workspaceRole === "owner" && (
-                    <>
-                        <button onClick={toggleArchivedView} className="back-link" style={{ marginTop: "0.75rem", marginBottom: "0.5rem", display: "inline-block" }}>
-                            {showArchived ? "Hide archived items" : "View archived items"}
-                        </button>
-
-                        {showArchived && (
-                            <div className="callout archive-panel" style={{ marginBottom: "1rem" }}>
-                                <p className="section-label" style={{ marginTop: 0 }}>Archived</p>
-                                {archivedError && <p className="error-text">{archivedError}</p>}
-                                {archivedLoading ? (
-                                    <p className="muted">Loading archived items…</p>
-                                ) : archivedFolders.length === 0 && archivedDocuments.length === 0 ? (
-                                    <p className="muted">Nothing archived.</p>
-                                ) : (
-                                    <>{renderArchiveNode("root", buildArchiveChildren(archivedFolders, archivedDocuments), 0)}</>
-                                )}
-                            </div>
-                        )}
-                    </>
-                )}
 
                 {creatingType === "folder" && (
                     <form onSubmit={handleCreateFolder} className="create-box" style={{ marginTop: "0.75rem" }}>
@@ -1003,41 +980,27 @@ function WorkspaceHomeContent() {
                         <button type="button" className="btn-secondary" onClick={() => setCreatingType(null)}>Cancel</button>
                     </form>
                 )}
-                <p className="section-label">Documents</p>
-                {documents.length === 0 ? (
-                    <div className="callout">
-                        <p style={{ margin: "0 0 0.25rem", fontFamily: "var(--font-display)", fontSize: "15px" }}>No documents here yet</p>
-                        <p className="muted" style={{ margin: 0 }}>This is where your notes live — create your first document below.</p>
-                    </div>
-                ) : (
-                    <div>
-                        {documents.map((d) => (
-                            <div key={d.id} className="row item-row">
-                                <span className="item-row-name">
-                                    {renderNameOrInput("document", d.id, d.title, `/workspaces/${workspaceId}/documents/${d.id}`)}
-                                    {d.isPinned && <span className="muted" style={{ fontSize: "11px" }}>pinned</span>}
-                                </span>
-                                <span className="item-row-actions">
-                                    {renderMovePicker("document", d.id)}
-                                    {renderActions("document", d.id, d.title)}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                {workspaceRole === "owner" && (
+                    <>
+                        <button onClick={toggleArchivedView} className="back-link" style={{ marginTop: "0.75rem", marginBottom: "0.5rem", display: "inline-block" }}>
+                            {showArchived ? "Hide archived items" : "View archived items"}
+                        </button>
 
-                <form onSubmit={handleCreateDocument} className="create-box" style={{ marginTop: "0.75rem" }}>
-                    <input
-                        type="text"
-                        placeholder="New document title"
-                        value={newDocTitle}
-                        onChange={(e) => setNewDocTitle(e.target.value)}
-                        required
-                    />
-                    <button type="submit" className="btn-primary" disabled={creatingDoc}>
-                        {creatingDoc ? "Creating…" : "Create document"}
-                    </button>
-                </form>
+                        {showArchived && (
+                            <div className="callout archive-panel" style={{ marginBottom: "1rem" }}>
+                                <p className="section-label" style={{ marginTop: 0 }}>Archived</p>
+                                {archivedError && <p className="error-text">{archivedError}</p>}
+                                {archivedLoading ? (
+                                    <p className="muted">Loading archived items…</p>
+                                ) : archivedFolders.length === 0 && archivedDocuments.length === 0 ? (
+                                    <p className="muted">Nothing archived.</p>
+                                ) : (
+                                    <>{renderArchiveNode("root", buildArchiveChildren(archivedFolders, archivedDocuments), 0)}</>
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
 
                 {workspaceRole === "owner" && (
                     <div className="danger-zone">
@@ -1082,9 +1045,7 @@ function WorkspaceHomeContent() {
                         </div>
                     </div>
                 )}
-            </div>
         </div>
-
 
     );
 }

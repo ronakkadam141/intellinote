@@ -62,6 +62,7 @@ interface AiResultTab {
     result: string | null;
     error: string | null;
     sourceText?: string;
+    context?: string;
     fromPos?: number;
     toPos?: number;
     color?: string;
@@ -124,6 +125,8 @@ function DocumentEditorContent() {
     const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("connecting");
 
     const providerRef = useRef<WebsocketProvider | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [synced, setSynced] = useState(false);
 
     const [ydoc] = useState(() => new Y.Doc());
     const [awareness] = useState(() => new awarenessProtocol.Awareness(ydoc));
@@ -352,16 +355,17 @@ function DocumentEditorContent() {
         let syncTimeout: ReturnType<typeof setTimeout> | null = null;
 
         async function connect() {
-            try {
-                const retryKey = `yjs-sync-retry:${documentId}`;
-                const retryAttempts = Number(sessionStorage.getItem(retryKey) ?? "0");
-                if (retryAttempts >= MAX_CONNECT_ATTEMPTS) {
-                    sessionStorage.removeItem(retryKey);
-                    setError("Couldn't establish a live session after several attempts. Please refresh manually.");
-                    setConnectionStatus("disconnected");
+            syncTimeout = setTimeout(() => {
+                if (cancelled) return;
+                if (attempt + 1 < MAX_CONNECT_ATTEMPTS) {
+                    setAttempt(attempt + 1);
                     return;
                 }
+                setError("Couldn't start live editing. Refresh the page to try again.");
+                setConnectionStatus("disconnected");
+            }, SYNC_TIMEOUT_MS);
 
+            try {
                 const { ticket } = await apiClient.post<{ ticket: string }>(
                     `/api/workspaces/${workspaceId}/documents/${documentId}/ws-ticket`,
                 );
@@ -394,34 +398,19 @@ function DocumentEditorContent() {
                     if (!cancelled) setConnectionStatus("disconnected");
                 });
 
-                syncTimeout = setTimeout(() => {
-                    if (cancelled) return;
-                    const nextAttempts = retryAttempts + 1;
-                    if (nextAttempts >= MAX_CONNECT_ATTEMPTS) {
-                        sessionStorage.removeItem(retryKey);
-                        setError("Couldn't establish a live session after several attempts. Please refresh manually.");
-                        setConnectionStatus("disconnected");
-                        return;
-                    }
-                    sessionStorage.setItem(retryKey, String(nextAttempts));
-                    console.warn(`[sync] stuck — reloading (attempt ${nextAttempts}/${MAX_CONNECT_ATTEMPTS})`);
-                    window.location.reload();
-                }, SYNC_TIMEOUT_MS);
-
                 p.on("sync", (isSynced: boolean) => {
-                    if (isSynced) {
-                        setError(null);
-                        setConnectionStatus("connected");
-                        sessionStorage.removeItem(retryKey);
-                        if (syncTimeout) {
-                            clearTimeout(syncTimeout);
-                            syncTimeout = null;
-                        }
-                    }
+                    if (!isSynced || cancelled) return;
+                    setSynced(true);
+                    setError(null);
+                    setConnectionStatus("connected");
+                    if (syncTimeout) clearTimeout(syncTimeout);
+                    syncTimeout = null;
                 });
             } catch (err) {
-                if (!cancelled) {
-                    setError(err instanceof ApiError ? err.message : "Failed to connect to the live session.");
+                // API errors are final; network errors are retried by the timer above.
+                if (!cancelled && err instanceof ApiError && err.status < 500) {
+                    if (syncTimeout) clearTimeout(syncTimeout);
+                    setError(err.message);
                 }
             }
         }
@@ -434,7 +423,7 @@ function DocumentEditorContent() {
             provider?.destroy();
             providerRef.current = null;
         };
-    }, [workspaceId, documentId, ydoc,awareness]);
+    }, [workspaceId, documentId, ydoc, awareness, attempt]);
 
     useEffect(() => {
         function handleBeforeUnload() {
@@ -552,7 +541,10 @@ function DocumentEditorContent() {
         setTitle(value);
 
         if (titleDebounceRef.current) clearTimeout(titleDebounceRef.current);
-        titleDebounceRef.current = setTimeout(() => saveTitle(value), TITLE_AUTOSAVE_DELAY_MS);
+        titleDebounceRef.current = setTimeout(() => {
+            titleDebounceRef.current = null;
+            saveTitle(value);
+        }, TITLE_AUTOSAVE_DELAY_MS);
     }
 
     function handleManualSave() {
@@ -571,6 +563,7 @@ function DocumentEditorContent() {
         const { from, to, text } = selectionToolbar;
         setFormError(null);
         setSelectionToolbar(null);
+        const context = editor?.state.doc.resolve(from).parent.textContent.slice(0, 2000);
 
         const tabId = crypto.randomUUID();
         const label = TEXT_ACTIONS.find((a) => a.action === action)?.label ?? action;
@@ -578,14 +571,14 @@ function DocumentEditorContent() {
         tabColorCounterRef.current += 1;
 
         setTabs((prev) => [
-            { id: tabId, kind: 'text', label, action, status: 'loading', result: null, error: null, sourceText: text, fromPos: from, toPos: to, color },
+            { id: tabId, kind: 'text', label, action, status: 'loading', result: null, error: null, sourceText: text, context, fromPos: from, toPos: to, color },
             ...prev,
         ]);
 
         try {
             const response = await apiClient.post<{ action: string; result: string }>(
                 `/api/workspaces/${workspaceId}/documents/${documentId}/ai/text`,
-                { action, text }
+                { action, text, context }
             );
             setTabs((prev) => prev.map((t) => (t.id === tabId ? { ...t, status: 'done', result: response.result } : t)));
         } catch (err) {
@@ -625,7 +618,7 @@ function DocumentEditorContent() {
         try {
             const response = await apiClient.post<{ action: string; result: string }>(
                 `/api/workspaces/${workspaceId}/documents/${documentId}/ai/text`,
-                { action, text: tab.sourceText }
+                { action, text: tab.sourceText, context: tab.context }
             );
             setTabs((prev) => prev.map((t) => (t.id === tab.id ? { ...t, status: 'done', result: response.result } : t)));
         } catch (err) {
@@ -669,16 +662,15 @@ function DocumentEditorContent() {
 
     function insertResultIntoDoc(tab: AiResultTab) {
         if (!editor || editor.isDestroyed || !tab.result || tab.toPos == null || !canEdit) return;
+        const $to = editor.state.doc.resolve(Math.min(tab.toPos, editor.state.doc.content.size));
+        const lines = tab.result.split("\n").filter((line) => line.trim());
         editor
             .chain()
             .focus()
-            .insertContentAt(tab.toPos, {
-                type: 'paragraph',
-                content: [
-                    { type: 'text', marks: [{ type: 'bold' }, { type: 'italic' }], text: `✦ AI · ${tab.label} — ` },
-                    { type: 'text', text: tab.result },
-                ],
-            })
+            .insertContentAt($to.depth ? $to.after(1) : $to.pos, [
+                { type: 'paragraph', content: [{ type: 'text', marks: [{ type: 'bold' }], text: `AI · ${tab.label}` }] },
+                ...lines.map((line) => ({ type: 'paragraph', content: [{ type: 'text', text: line }] })),
+            ])
             .run();
         setTabs((prev) => prev.map((t) => (t.id === tab.id ? { ...t, inserted: true } : t)));
     }
@@ -709,11 +701,10 @@ function DocumentEditorContent() {
                         className="doc-title-input"
                         value={title}
                         onChange={handleTitleChange}
+                        onBlur={() => { if (titleDebounceRef.current) handleManualSave(); }}
                         placeholder="Untitled"
                     />
-                    <button onClick={handleManualSave} disabled={titleStatus === "saving"} className="btn-secondary">
-                        {titleStatus === "saving" ? "Saving…" : "Save"}
-                    </button>
+                    {titleStatus === "saving" && <span className="muted" style={{ fontSize: 11 }}>Saving…</span>}
                     {titleStatus === "saved" && <span className="muted" style={{ fontSize: 11 }}>Saved</span>}
                     {titleStatus === "error" && <span className="error-text" style={{ fontSize: 11 }}>Failed to save</span>}
                     {!aiPanelOpen && (
@@ -757,7 +748,8 @@ function DocumentEditorContent() {
             <div ref={editorWrapperRef} style={{ flex: 1, position: "relative", overflowY: "auto" }}>
                 <div className="editor-canvas">
                     <EditorContent editor={editor} />
-                    {!selectionToolbar && !selectedImage && tabs.length === 0 && (
+                    {!synced && !error && <p className="muted">Loading your notes…</p>}
+                    {synced && !selectionToolbar && !selectedImage && tabs.length === 0 && (
                         <p className="editor-hint">Select any sentence above to explain, summarize, or quiz yourself on it.</p>
                     )}
                 </div>

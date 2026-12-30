@@ -11,7 +11,7 @@ export default async function WorkspaceLayout({
     return (
         <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
             <WorkspaceSidebar workspaceId={workspaceId} />
-            <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
+            <div style={{ flex: 1, minWidth: 0, overflow: "auto" }}>
                 {children}
             </div>
         </div>
