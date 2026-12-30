@@ -1027,7 +1027,7 @@ function WorkspaceHomeContent() {
                                 type="text"
                                 value={hardDeleteConfirmText}
                                 onChange={(e) => setHardDeleteConfirmText(e.target.value)}
-                                style={{ width: "100%", marginBottom: "0.75rem" }}
+                                style={{ width: "100%", marginBottom: "1.5rem" }}
                                 autoFocus
                             />
                             {hardDeleteError && <p className="error-text">{hardDeleteError}</p>}
