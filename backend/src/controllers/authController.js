@@ -64,7 +64,7 @@ const register = async(req,res,next) =>{
             success:true,
             data:{
                 token,
-                newUser:{
+                user:{
                     id:newUser._id,
                     email:newUser.email,
                     displayName: newUser.displayName,
