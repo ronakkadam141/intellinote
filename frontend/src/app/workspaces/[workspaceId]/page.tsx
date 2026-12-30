@@ -1006,12 +1006,9 @@ function WorkspaceHomeContent() {
                 {inviteSuccess && <p className="muted" style={{ marginTop: "0.4rem" }}>{inviteSuccess}</p>}
                 {workspaceRole === "owner" && (
                     <div className="danger-zone">
-                        <p className="section-label" style={{ color: "var(--danger)", marginTop: 0 }}>Danger Zone</p>
-                        <p className="muted" style={{ fontSize: "13px" }}>
-                            Permanently delete this entire workspace, including all folders, documents, and members. This cannot be undone.
-                        </p>
+                        <p className="muted">Deleting this workspace removes its notes, folders and members for good.</p>
                         <button className="btn-danger" onClick={() => openHardDeleteConfirm("workspace", workspaceId, workspaceName)}>
-                            Delete Workspace Permanently
+                            Delete workspace
                         </button>
                     </div>
                 )}
