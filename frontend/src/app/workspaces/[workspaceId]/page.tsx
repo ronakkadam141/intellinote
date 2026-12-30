@@ -896,7 +896,7 @@ function WorkspaceHomeContent() {
                     {members.map((m, i) => {
                         const isSelf = m.user.id === user?.id;
                         return (
-                            <div key={m.memberId} className="row">
+                            <div key={m.memberId} className="row member-row">
                                 <span className="member-left">
                                         <span className="avatar-circle" style={{ background: AVATAR_COLORS[i % AVATAR_COLORS.length] }}>
                                             {memberInitials(m.user.displayName || m.user.email)}
@@ -920,27 +920,30 @@ function WorkspaceHomeContent() {
                                             <button onClick={() => setEditingName(false)} disabled={nameSaving}>Cancel</button>
                                         </span>
                                     ) : (
-                                        <span>
-                                            {m.user.displayName} <span className="muted">({m.user.email})</span>
-                                            {isSelf && (
-                                                <>
-                                                    <span className="muted"> — you</span>{" "}
-                                                    <button
-                                                        onClick={() => {
-                                                            setNameInput(m.user.displayName ?? "");
-                                                            setEditingName(true);
-                                                            setNameError(null);
-                                                        }}
-                                                        className="back-link"
-                                                        style={{ fontSize: "11px", padding: "1px 6px" }}
-                                                    >
-                                                        edit
-                                                    </button>
-                                                </>
-                                            )}
+                                        <span className="member-info">
+                                            <span>
+                                                {m.user.displayName}
+                                                {isSelf && (
+                                                    <>
+                                                        <span className="muted"> (you)</span>
+                                                        <button
+                                                            type="button"
+                                                            className="text-action"
+                                                            onClick={() => {
+                                                                setNameInput(m.user.displayName ?? "");
+                                                                setEditingName(true);
+                                                                setNameError(null);
+                                                            }}
+                                                        >
+                                                            Edit name
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </span>
+                                            <span className="member-email">{m.user.email}</span>
                                         </span>
                                     )}
-                                    <span style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                                    <span className="member-side">
                                         {workspaceRole === "owner" && !isSelf ? (
                                             <select
                                                 value={m.role}
@@ -981,7 +984,6 @@ function WorkspaceHomeContent() {
 
                 {workspaceRole === "owner" && (
                     <div className="invite-block">
-                        <div className="invite-block-label">Invite someone</div>
                         <form onSubmit={handleInvite} className="create-box">
                             <input
                                 type="email"

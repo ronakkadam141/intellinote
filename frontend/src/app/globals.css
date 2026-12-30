@@ -787,3 +787,12 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .content-card .move-picker { position: relative; }
 .content-card .kebab-btn { opacity: 0.7; }
 .content-card:has(.item-menu) { z-index: 3; }
+
+:root { color-scheme: dark; }
+.member-row .member-left { flex: 1; display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.member-info { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.member-email { font-size: 12px; color: var(--text-muted); }
+.member-side { display: flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.member-side .row-reveal { order: -1; }
+.invite-block { margin-top: 0.75rem; }
+.invite-block .create-box { padding: 0; border: none; background: transparent; }
