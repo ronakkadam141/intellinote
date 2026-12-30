@@ -795,7 +795,102 @@ function WorkspaceHomeContent() {
                     </div>
                 )}
 
-                <p className="section-label" style={{ marginTop: 0 }}>Members</p>
+                <p className="section-label">Notes and folders</p>
+                {folders.length === 0 && documents.length === 0 && (
+                    <p className="muted">Nothing here yet.</p>
+                )}
+                    <div className="content-grid">
+                        {folders.map((f) => (
+                            <div key={f.id} className="content-card">
+                                <div className="content-card-kebab-wrap">{renderActions("folder", f.id, f.name)}</div>
+                                <div className="content-card-icon"><FolderIcon /></div>
+                                <div className="content-card-title">
+                                    {renderNameOrInput("folder", f.id, f.name, `/workspaces/${workspaceId}?folderId=${f.id}`)}
+                                </div>
+                                {renderMovePicker("folder", f.id)}
+                            </div>
+                        ))}
+                        {documents.map((d) => (
+                            <div key={d.id} className="content-card">
+                                <div className="content-card-kebab-wrap">{renderActions("document", d.id, d.title)}</div>
+                                <div className="content-card-icon"><DocIcon /></div>
+                                <div className="content-card-title">
+                                    {renderNameOrInput("document", d.id, d.title, `/workspaces/${workspaceId}/documents/${d.id}`)}
+                                    {d.isPinned && <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>pinned</span>}
+                                </div>
+                                {renderMovePicker("document", d.id)}
+                            </div>
+                        ))}
+
+                        {canEdit && <div style={{ position: "relative" }} ref={addMenuRef}>
+                            <button type="button" className="add-tile" onClick={() => setAddMenuOpen((v) => !v)}>
+                                + New
+                            </button>
+                            {addMenuOpen && (
+                                <div className="add-menu">
+                                    <button type="button" onClick={() => { setCreatingType("folder"); setAddMenuOpen(false); }}>New folder</button>
+                                    <button type="button" onClick={() => { setCreatingType("document"); setAddMenuOpen(false); }}>New document</button>
+                                </div>
+                            )}
+                        </div>}
+                    </div>
+
+                {creatingType === "folder" && (
+                    <form onSubmit={handleCreateFolder} className="create-box" style={{ marginTop: "0.75rem" }}>
+                        <input
+                            type="text"
+                            placeholder="New folder name"
+                            value={newFolderName}
+                            onChange={(e) => setNewFolderName(e.target.value)}
+                            autoFocus
+                            required
+                        />
+                        <button type="submit" className="btn-primary" disabled={creatingFolder}>
+                            {creatingFolder ? "Creating…" : "Create folder"}
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={() => setCreatingType(null)}>Cancel</button>
+                    </form>
+                )}
+
+                {creatingType === "document" && (
+                    <form onSubmit={handleCreateDocument} className="create-box" style={{ marginTop: "0.75rem" }}>
+                        <input
+                            type="text"
+                            placeholder="New document title"
+                            value={newDocTitle}
+                            onChange={(e) => setNewDocTitle(e.target.value)}
+                            autoFocus
+                            required
+                        />
+                        <button type="submit" className="btn-primary" disabled={creatingDoc}>
+                            {creatingDoc ? "Creating…" : "Create document"}
+                        </button>
+                        <button type="button" className="btn-secondary" onClick={() => setCreatingType(null)}>Cancel</button>
+                    </form>
+                )}
+                {workspaceRole === "owner" && (
+                    <>
+                        <button onClick={toggleArchivedView} className="back-link" style={{ marginTop: "0.75rem", marginBottom: "0.5rem", display: "inline-block" }}>
+                            {showArchived ? "Hide archived items" : "View archived items"}
+                        </button>
+
+                        {showArchived && (
+                            <div className="callout archive-panel" style={{ marginBottom: "1rem" }}>
+                                <p className="section-label" style={{ marginTop: 0 }}>Archived</p>
+                                {archivedError && <p className="error-text">{archivedError}</p>}
+                                {archivedLoading ? (
+                                    <p className="muted">Loading archived items…</p>
+                                ) : archivedFolders.length === 0 && archivedDocuments.length === 0 ? (
+                                    <p className="muted">Nothing archived.</p>
+                                ) : (
+                                    <>{renderArchiveNode("root", buildArchiveChildren(archivedFolders, archivedDocuments), 0)}</>
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
+
+                <p className="section-label">Members</p>
                 {memberActionError && <p className="error-text">{memberActionError}</p>}
                 <div style={{ marginBottom: "0.5rem" }}>
                     {members.map((m, i) => {
@@ -907,101 +1002,6 @@ function WorkspaceHomeContent() {
                 )}
                 {inviteError && <p className="error-text" style={{ marginTop: "0.4rem" }}>{inviteError}</p>}
                 {inviteSuccess && <p className="muted" style={{ marginTop: "0.4rem" }}>{inviteSuccess}</p>}
-                <p className="section-label">Contents</p>
-                {folders.length === 0 && documents.length === 0 && (
-                    <p className="muted">Nothing here yet.</p>
-                )}
-                    <div className="content-grid">
-                        {folders.map((f) => (
-                            <div key={f.id} className="content-card">
-                                <div className="content-card-kebab-wrap">{renderActions("folder", f.id, f.name)}</div>
-                                <div className="content-card-icon"><FolderIcon /></div>
-                                <div className="content-card-title">
-                                    {renderNameOrInput("folder", f.id, f.name, `/workspaces/${workspaceId}?folderId=${f.id}`)}
-                                </div>
-                                {renderMovePicker("folder", f.id)}
-                            </div>
-                        ))}
-                        {documents.map((d) => (
-                            <div key={d.id} className="content-card">
-                                <div className="content-card-kebab-wrap">{renderActions("document", d.id, d.title)}</div>
-                                <div className="content-card-icon"><DocIcon /></div>
-                                <div className="content-card-title">
-                                    {renderNameOrInput("document", d.id, d.title, `/workspaces/${workspaceId}/documents/${d.id}`)}
-                                    {d.isPinned && <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>pinned</span>}
-                                </div>
-                                {renderMovePicker("document", d.id)}
-                            </div>
-                        ))}
-
-                        {canEdit && <div style={{ position: "relative" }} ref={addMenuRef}>
-                            <button type="button" className="add-tile" onClick={() => setAddMenuOpen((v) => !v)}>
-                                + New
-                            </button>
-                            {addMenuOpen && (
-                                <div className="add-menu">
-                                    <button type="button" onClick={() => { setCreatingType("folder"); setAddMenuOpen(false); }}>New folder</button>
-                                    <button type="button" onClick={() => { setCreatingType("document"); setAddMenuOpen(false); }}>New document</button>
-                                </div>
-                            )}
-                        </div>}
-                    </div>
-
-                {creatingType === "folder" && (
-                    <form onSubmit={handleCreateFolder} className="create-box" style={{ marginTop: "0.75rem" }}>
-                        <input
-                            type="text"
-                            placeholder="New folder name"
-                            value={newFolderName}
-                            onChange={(e) => setNewFolderName(e.target.value)}
-                            autoFocus
-                            required
-                        />
-                        <button type="submit" className="btn-primary" disabled={creatingFolder}>
-                            {creatingFolder ? "Creating…" : "Create folder"}
-                        </button>
-                        <button type="button" className="btn-secondary" onClick={() => setCreatingType(null)}>Cancel</button>
-                    </form>
-                )}
-
-                {creatingType === "document" && (
-                    <form onSubmit={handleCreateDocument} className="create-box" style={{ marginTop: "0.75rem" }}>
-                        <input
-                            type="text"
-                            placeholder="New document title"
-                            value={newDocTitle}
-                            onChange={(e) => setNewDocTitle(e.target.value)}
-                            autoFocus
-                            required
-                        />
-                        <button type="submit" className="btn-primary" disabled={creatingDoc}>
-                            {creatingDoc ? "Creating…" : "Create document"}
-                        </button>
-                        <button type="button" className="btn-secondary" onClick={() => setCreatingType(null)}>Cancel</button>
-                    </form>
-                )}
-                {workspaceRole === "owner" && (
-                    <>
-                        <button onClick={toggleArchivedView} className="back-link" style={{ marginTop: "0.75rem", marginBottom: "0.5rem", display: "inline-block" }}>
-                            {showArchived ? "Hide archived items" : "View archived items"}
-                        </button>
-
-                        {showArchived && (
-                            <div className="callout archive-panel" style={{ marginBottom: "1rem" }}>
-                                <p className="section-label" style={{ marginTop: 0 }}>Archived</p>
-                                {archivedError && <p className="error-text">{archivedError}</p>}
-                                {archivedLoading ? (
-                                    <p className="muted">Loading archived items…</p>
-                                ) : archivedFolders.length === 0 && archivedDocuments.length === 0 ? (
-                                    <p className="muted">Nothing archived.</p>
-                                ) : (
-                                    <>{renderArchiveNode("root", buildArchiveChildren(archivedFolders, archivedDocuments), 0)}</>
-                                )}
-                            </div>
-                        )}
-                    </>
-                )}
-
                 {workspaceRole === "owner" && (
                     <div className="danger-zone">
                         <p className="section-label" style={{ color: "var(--danger)", marginTop: 0 }}>Danger Zone</p>
