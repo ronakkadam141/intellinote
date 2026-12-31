@@ -168,6 +168,7 @@ function DocumentEditorContent() {
             CollaborationCursor.configure({
                 provider: { awareness },
                 user: {
+                    id: user?.id,
                     name: user?.displayName || user?.email || "Anonymous",
                     color: colorForUser(user?.id),
                 },
@@ -252,13 +253,12 @@ function DocumentEditorContent() {
     useEffect(() => {
         function updatePresence() {
             const states = Array.from(awareness.getStates().entries());
-            const others: OnlineUser[] = states
-                .filter(([clientId, state]) => state?.user && clientId !== awareness.clientID)
-                .map(([clientId, state]) => ({
-                    clientId,
-                    name: state.user.name,
-                    color: state.user.color,
-                }));
+            const byUser = new Map<string, OnlineUser>();
+            states.forEach(([clientId, state]) => {
+                if (!state?.user || clientId === awareness.clientID || state.user.id === user?.id) return;
+                byUser.set(state.user.id ?? String(clientId), { clientId, name: state.user.name, color: state.user.color });
+            });
+            const others = Array.from(byUser.values());
             setOnlineUsers(others);
         }
 
@@ -268,7 +268,7 @@ function DocumentEditorContent() {
         return () => {
             awareness.off("change", updatePresence);
         };
-    }, [awareness]);
+    }, [awareness, user?.id]);
 
     useEffect(() => {
         if (editor && !editor.isDestroyed) {
@@ -686,72 +686,67 @@ function DocumentEditorContent() {
     return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden" }}>
 
-        <div className="topbar">
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1, minWidth: 0 }}>
-                <div className="breadcrumb">
+        <header className="doc-header">
+            <div className="doc-header-row">
+                <div className="breadcrumb" style={{ flex: 1 }}>
                     <Link href={`/workspaces/${workspaceId}${folderId ? `?folderId=${folderId}` : ""}`} className="breadcrumb-link">
                         Workspace
                     </Link>
                     <span className="breadcrumb-sep">›</span>
                     <span className="breadcrumb-current">{title || "Untitled"}</span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                    <input
-                        type="text"
-                        className="doc-title-input"
-                        value={title}
-                        onChange={handleTitleChange}
-                        onBlur={() => { if (titleDebounceRef.current) handleManualSave(); }}
-                        placeholder="Untitled"
-                    />
-                    {titleStatus === "saving" && <span className="muted" style={{ fontSize: 11 }}>Saving…</span>}
-                    {titleStatus === "saved" && <span className="muted" style={{ fontSize: 11 }}>Saved</span>}
-                    {titleStatus === "error" && <span className="error-text" style={{ fontSize: 11 }}>Failed to save</span>}
-                    {!aiPanelOpen && (
-                        <button className="btn-secondary" onClick={() => setAiPanelOpen(true)}>
-                            AI Results{tabs.length > 0 ? ` (${tabs.length})` : ''}
+
+                <span className="doc-status">
+                    <span className={`status-dot ${connectionStatus}`} />
+                    {connectionStatus === "connecting" && "Connecting…"}
+                    {connectionStatus === "disconnected" && <span className="error-text">Disconnected. Refresh to reconnect.</span>}
+                    {connectionStatus === "connected" && (titleStatus === "saving" ? "Saving…" : titleStatus === "error" ? "Title not saved" : "Live")}
+                </span>
+
+                {onlineUsers.length > 0 && (
+                    <div className="avatar-stack">
+                        {onlineUsers.map((u) => (
+                            <span key={u.clientId} className="avatar-circle" style={{ background: u.color }} title={`${u.name} is here`}>
+                                {initialsFor(u.name)}
+                            </span>
+                        ))}
+                    </div>
+                )}
+
+                {canEdit && (
+                    <>
+                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
+                        <button type="button" className="btn-secondary" onClick={() => fileInputRef.current?.click()} disabled={isUploadingImage}>
+                            {isUploadingImage ? 'Uploading…' : 'Insert image'}
                         </button>
-                    )}
-                </div>
+                    </>
+                )}
+                {!aiPanelOpen && (
+                    <button type="button" className="btn-secondary" onClick={() => setAiPanelOpen(true)}>
+                        AI results{tabs.length > 0 ? ` (${tabs.length})` : ''}
+                    </button>
+                )}
             </div>
 
-            {onlineUsers.length > 0 && (
-                <div className="avatar-stack">
-                    <span className="avatar-circle" style={{ background: colorForUser(user?.id) }} title="You">
-                        {initialsFor(user?.displayName || user?.email || "You")}
-                    </span>
-                    {onlineUsers.map((u) => (
-                        <span key={u.clientId} className="avatar-circle" style={{ background: u.color }} title={u.name}>
-                            {initialsFor(u.name)}
-                        </span>
-                    ))}
-                </div>
-            )}
-        </div>
-
-        <div className="presence-bar">
-            <span className={`status-dot ${connectionStatus}`} />
-            {connectionStatus === "connecting" && "Connecting…"}
-            {connectionStatus === "disconnected" && (
-                <span className="error-text">Disconnected — refresh the page to reconnect</span>
-            )}
-            {connectionStatus === "connected" && (
-                onlineUsers.length === 0
-                    ? "Only you're editing this doc"
-                    : `${onlineUsers.map((u) => u.name).join(" and ")} ${onlineUsers.length === 1 ? "is" : "are"} editing this doc with you`
-            )}
-        </div>
+            <input
+                type="text"
+                className="doc-title-input"
+                value={title}
+                onChange={handleTitleChange}
+                onBlur={() => { if (titleDebounceRef.current) handleManualSave(); }}
+                placeholder="Untitled"
+                readOnly={!canEdit}
+            />
+            {uploadError && <p className="error-text">{uploadError}</p>}
+        </header>
 
         {error && <p className="error-text" style={{ padding: "0.5rem 1.4rem 0" }}>{error}</p>}
 
-        <div style={{ display: "flex", gap: "1rem", alignItems: "stretch", flex: 1, minHeight: 0, padding: "1rem 1.4rem 1.4rem", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", alignItems: "stretch", flex: 1, minHeight: 0 }}>
             <div ref={editorWrapperRef} style={{ flex: 1, position: "relative", overflowY: "auto" }}>
                 <div className="editor-canvas">
                     <EditorContent editor={editor} />
                     {!synced && !error && <p className="muted">Loading your notes…</p>}
-                    {synced && !selectionToolbar && !selectedImage && tabs.length === 0 && (
-                        <p className="editor-hint">Select any sentence above to explain, summarize, or quiz yourself on it.</p>
-                    )}
                 </div>
 
                 {tabs.map((tab) => (
@@ -798,51 +793,16 @@ function DocumentEditorContent() {
             </div>
 
                         {aiPanelOpen && (
-                <aside
-                    style={{
-                        width: "320px",
-                        flexShrink: 0,
-                        border: "1px solid var(--border)",
-                        background: "var(--surface)",
-                        borderRadius: "6px",
-                        padding: "1rem",
-                        overflowY: "auto",
-                    }}
-                >
+                <aside className="ai-panel">
                     <div className="ai-panel-header">
                         <div className="section-label" style={{ margin: 0 }}>AI Results</div>
                         <button className="ai-panel-close" onClick={() => setAiPanelOpen(false)} title="Close AI Results panel" aria-label="Close AI Results panel">×</button>
                     </div>
 
-                    {!selectedText.trim() && !selectedImage && tabs.length === 0 && (
-                        <div className="ai-empty-state">
-                            <div className="ai-empty-icon">❝</div>
-                            <p className="ai-empty-text">
-                                Select text to bring up AI actions, or click an image for image actions.
-                                Results will link back to the exact passage they came from.
-                            </p>
-                        </div>
-                    )}
-
-                    {canEdit && (
-                        <div style={{ margin: '0.75rem 0' }}>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                onChange={handleImageFileSelected}
-                                style={{ display: 'none' }}
-                            />
-                            <button
-                                onClick={() => fileInputRef.current?.click()}
-                                disabled={isUploadingImage}
-                                className="btn-secondary"
-                                style={{ width: "100%" }}
-                            >
-                                {isUploadingImage ? 'Uploading...' : 'Insert Image'}
-                            </button>
-                            {uploadError && <p className="error-text">{uploadError}</p>}
-                        </div>
+                    {tabs.length === 0 && (
+                        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
+                            Select some text in your note to summarize it, explain it or quiz yourself. Results appear here.
+                        </p>
                     )}
 
                     {formError && <p className="error-text">{formError}</p>}
