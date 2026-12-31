@@ -24,3 +24,8 @@ async function start(){
     }
 }
 start()
+// Keep the free Render instance awake. Render sets this variable itself.
+const selfUrl = process.env.RENDER_EXTERNAL_URL;
+if (selfUrl) {
+    setInterval(() => fetch(selfUrl).catch(() => {}), 10 * 60 * 1000).unref();
+}
