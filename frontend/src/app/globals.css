@@ -827,3 +827,6 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .editor-canvas { padding-top: 1.5rem; }
 .editor-tools { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; font-size: 13px; }
 .editor-tools .text-action { margin: 0; padding: 0; }
+
+.editor-canvas { max-width: 960px; padding: 1.5rem 3rem 3rem; }
+.editor-canvas .ProseMirror { min-height: calc(100vh - 260px); cursor: text; }

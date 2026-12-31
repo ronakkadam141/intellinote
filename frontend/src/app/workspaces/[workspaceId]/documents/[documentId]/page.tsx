@@ -205,7 +205,7 @@ function DocumentEditorContent() {
                 const coords = editor.view.coordsAtPos(t.fromPos);
                 next[t.id] = {
                     top: coords.top - wrapperRect.top + scrollTop,
-                    left: coords.left - wrapperRect.left - 18,
+                    left: editor.view.dom.getBoundingClientRect().left - wrapperRect.left - 18,
                 };
             } catch {
                 // position no longer resolves (doc shrank past it) — skip.
@@ -563,6 +563,7 @@ function DocumentEditorContent() {
         const { from, to, text } = selectionToolbar;
         setFormError(null);
         setSelectionToolbar(null);
+        setAiPanelOpen(true);
         const context = editor?.state.doc.resolve(from).parent.textContent.slice(0, 2000);
 
         const tabId = crypto.randomUUID();
@@ -591,6 +592,7 @@ function DocumentEditorContent() {
         if (!selectedImage) return;
         const imageUrl = selectedImage.src;
         clearImageSelection();
+        setAiPanelOpen(true);
 
         const tabId = crypto.randomUUID();
         const label = IMAGE_ACTIONS.find((a) => a.action === action)?.label ?? action;
