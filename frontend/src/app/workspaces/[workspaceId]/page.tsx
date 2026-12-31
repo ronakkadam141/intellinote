@@ -7,6 +7,7 @@ import { apiClient, ApiError } from "@/lib/apiClient";
 import type { DocumentSummary } from "@/types/document";
 import type { Folder } from "@/types/folder";
 import Link from "next/link";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 
@@ -155,6 +156,7 @@ function WorkspaceHomeContent() {
     const [archivedFolders, setArchivedFolders] = useState<FolderWithParent[]>([]);   // was Folder[]   
 
     const router = useRouter();
+    const [archiveTarget, setArchiveTarget] = useState<{ type: ItemType; id: string; label: string } | null>(null);
     const [hardDeleteTarget, setHardDeleteTarget] = useState<{ type: ItemType | "workspace"; id: string; name: string } | null>(null);
     const [hardDeleteConfirmText, setHardDeleteConfirmText] = useState("");
     const [hardDeletePending, setHardDeletePending] = useState(false);
@@ -459,12 +461,6 @@ function WorkspaceHomeContent() {
 
     async function handleArchive(type: ItemType, id: string, label: string) {
         setOpenMenuKey(null);
-        const confirmMsg =
-            type === "folder"
-                ? `Archive "${label}"? All documents and subfolders inside will be archived too.`
-                : `Archive "${label}"?`;
-        if (!window.confirm(confirmMsg)) return;
-
         const k = keyFor(type, id);
         setActionPending(k);
         setError(null);
@@ -656,7 +652,7 @@ function WorkspaceHomeContent() {
                         <button onClick={() => openMovePicker(type, id)}>Move</button>
                         <button
                             className="btn-danger"
-                            onClick={() => handleArchive(type, id, label)}
+                            onClick={() => { setOpenMenuKey(null); setArchiveTarget({ type, id, label }); }}
                             disabled={actionPending === key}
                         >
                             {actionPending === key ? "Archiving…" : "Archive"}
@@ -718,7 +714,7 @@ function WorkspaceHomeContent() {
     // them with them), so it deliberately requires more friction than a
     // single click.
     async function confirmHardDelete() {
-        if (!hardDeleteTarget || hardDeleteConfirmText !== hardDeleteTarget.name) return;
+        if (!hardDeleteTarget || (hardDeleteTarget.type === "workspace" && hardDeleteConfirmText !== hardDeleteTarget.name)) return;
 
         setHardDeletePending(true);
         setHardDeleteError(null);
@@ -1030,6 +1026,16 @@ function WorkspaceHomeContent() {
                     </div>
                 )}
 
+                {archiveTarget && (
+                    <ConfirmDialog
+                        title={`Archive "${archiveTarget.label}"?`}
+                        message={archiveTarget.type === "folder" ? "All notes and subfolders inside are archived too." : "You can restore it from archived items."}
+                        confirmLabel="Archive"
+                        onConfirm={() => handleArchive(archiveTarget.type, archiveTarget.id, archiveTarget.label)}
+                        onClose={() => setArchiveTarget(null)}
+                    />
+                )}
+
                 {hardDeleteTarget && (
                     <div className="modal-overlay">
                         <div className="modal-dialog">
@@ -1039,6 +1045,7 @@ function WorkspaceHomeContent() {
                                 {hardDeleteTarget.type === "folder" && " All documents and subfolders inside will also be permanently deleted."}
                                 {hardDeleteTarget.type === "workspace" && " Every folder, document, and member in this workspace will be permanently deleted."}
                             </p>
+                            {hardDeleteTarget.type === "workspace" && (<>
                             <p>Type <strong>{hardDeleteTarget.name}</strong> to confirm:</p>
                             <input
                                 type="text"
@@ -1047,15 +1054,16 @@ function WorkspaceHomeContent() {
                                 style={{ width: "100%", marginBottom: "1.5rem" }}
                                 autoFocus
                             />
+                            </>)}
                             {hardDeleteError && <p className="error-text">{hardDeleteError}</p>}
                             <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                                 <button onClick={cancelHardDelete} disabled={hardDeletePending}>Cancel</button>
                                 <button
                                     className="btn-danger"
-                                    disabled={hardDeleteConfirmText !== hardDeleteTarget.name || hardDeletePending}
+                                    disabled={(hardDeleteTarget.type === "workspace" && hardDeleteConfirmText !== hardDeleteTarget.name) || hardDeletePending}
                                     onClick={confirmHardDelete}
                                 >
-                                    {hardDeletePending ? "Deleting…" : "Delete Permanently"}
+                                    {hardDeletePending ? "Deleting…" : "Delete"}
                                 </button>
                             </div>
                         </div>

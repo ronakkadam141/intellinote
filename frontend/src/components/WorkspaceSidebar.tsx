@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, FormEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { apiClient } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import SparkleIcon from "@/components/icons/SparkleIcon";
 interface FolderNode {
     id: string;
@@ -126,6 +127,38 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         if (!isOpen) toggleFolder(id);
     }
 
+    // Right-click menu and the dialog it opens.
+    type Item = { type: 'folders' | 'documents'; id: string; name: string };
+    const router = useRouter();
+    const [menu, setMenu] = useState<(Item & { x: number; y: number }) | null>(null);
+    const [dialog, setDialog] = useState<(Item & { action: 'rename' | 'archive' | 'delete' }) | null>(null);
+    const [role, setRole] = useState<string | null>(null);
+
+    useEffect(() => {
+        apiClient.get<{ role: string }>(`/api/workspaces/${workspaceId}/members/me`)
+            .then((res) => setRole(res.role))
+            .catch(() => setRole(null));
+    }, [workspaceId]);
+
+    function openMenu(e: React.MouseEvent, item: Item) {
+        if (role !== 'owner' && role !== 'editor') return; // viewers keep the browser menu
+        e.preventDefault();
+        setMenu({ ...item, x: e.clientX, y: Math.min(e.clientY, window.innerHeight - 140) });
+    }
+
+    async function runDialog(value: string) {
+        if (!dialog) return;
+        const { type, id, action } = dialog;
+        const url = `/api/workspaces/${workspaceId}/${type}/${id}`;
+        if (action === 'rename') {
+            await apiClient.patch(url, type === 'folders' ? { name: value } : { title: value });
+            return;
+        }
+        await apiClient.delete(action === 'delete' ? `${url}/permanent` : url);
+        if (selected?.id === id) setSelected(null);
+        if (activeDocumentId === id) router.push(`/workspaces/${workspaceId}`);
+    }
+
     function toggleFolder(folderId: string) {
         setExpandedFolders((prev) => {
             const next = new Set(prev);
@@ -185,6 +218,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                                 aria-expanded={isOpen}
                                 style={{ paddingLeft: 10 + depth * 14 }}
                                 onClick={() => clickFolder(folder.id, folder.name)}
+                                onContextMenu={(e) => openMenu(e, { type: 'folders', id: folder.id, name: folder.name })}
                             >
                                 <span className="sidebar-chevron">{isOpen ? '▾' : '▸'}</span>
                                 <FolderIcon />
@@ -208,6 +242,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                         href={`/workspaces/${workspaceId}/documents/${doc.id}`}
                         className={`sidebar-doc ${doc.id === activeDocumentId ? 'active' : ''}`}
                         style={{ paddingLeft: 28 + depth * 14 }}
+                        onContextMenu={(e) => openMenu(e, { type: 'documents', id: doc.id, name: doc.title || 'Untitled' })}
                     >
                         <DocIcon />
                         <span className="sidebar-row-label">{doc.title || 'Untitled'}</span>
@@ -289,6 +324,34 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 <span className="sidebar-user-name">{user?.displayName || user?.email}</span>
                 <button type="button" className="text-action" onClick={logout}>Log out</button>
             </div>
+
+            {menu && (
+                <div className="context-backdrop" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }}>
+                    <div className="item-menu context-menu" style={{ left: menu.x, top: menu.y }}>
+                        <button onClick={() => setDialog({ ...menu, action: 'rename' })}>Rename</button>
+                        <button onClick={() => setDialog({ ...menu, action: 'archive' })}>Archive</button>
+                        {role === 'owner' && (
+                            <button className="text-action-danger" onClick={() => setDialog({ ...menu, action: 'delete' })}>Delete</button>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            {dialog && (
+                <ConfirmDialog
+                    title={dialog.action === 'rename' ? 'Rename' : `${dialog.action === 'delete' ? 'Delete' : 'Archive'} "${dialog.name}"?`}
+                    message={
+                        dialog.action === 'rename' ? undefined
+                            : dialog.action === 'archive' ? (dialog.type === 'folders' ? 'All notes and subfolders inside are archived too.' : 'You can restore it from archived items.')
+                            : dialog.type === 'folders' ? 'All subfolders and notes inside will be deleted for good.' : 'Everything in this note will be deleted for good.'
+                    }
+                    confirmLabel={dialog.action === 'rename' ? 'Save' : dialog.action === 'delete' ? 'Delete' : 'Archive'}
+                    danger={dialog.action === 'delete'}
+                    initialValue={dialog.action === 'rename' ? dialog.name : undefined}
+                    onConfirm={runDialog}
+                    onClose={() => setDialog(null)}
+                />
+            )}
         </aside>
     );
 }
