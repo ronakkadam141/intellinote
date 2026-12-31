@@ -703,24 +703,6 @@ function DocumentEditorContent() {
                     {connectionStatus === "connected" && (titleStatus === "saving" ? "Saving…" : titleStatus === "error" ? "Title not saved" : "Live")}
                 </span>
 
-                {onlineUsers.length > 0 && (
-                    <div className="avatar-stack">
-                        {onlineUsers.map((u) => (
-                            <span key={u.clientId} className="avatar-circle" style={{ background: u.color }} title={`${u.name} is here`}>
-                                {initialsFor(u.name)}
-                            </span>
-                        ))}
-                    </div>
-                )}
-
-                {canEdit && (
-                    <>
-                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
-                        <button type="button" className="btn-secondary" onClick={() => fileInputRef.current?.click()} disabled={isUploadingImage}>
-                            {isUploadingImage ? 'Uploading…' : 'Insert image'}
-                        </button>
-                    </>
-                )}
                 {!aiPanelOpen && (
                     <button type="button" className="btn-secondary" onClick={() => setAiPanelOpen(true)}>
                         AI results{tabs.length > 0 ? ` (${tabs.length})` : ''}
@@ -737,7 +719,18 @@ function DocumentEditorContent() {
                 placeholder="Untitled"
                 readOnly={!canEdit}
             />
-            {uploadError && <p className="error-text">{uploadError}</p>}
+            {onlineUsers.length > 0 && (
+                <div className="doc-presence">
+                    <div className="avatar-stack">
+                        {onlineUsers.map((u) => (
+                            <span key={u.clientId} className="avatar-circle" style={{ background: u.color }} title={u.name}>
+                                {initialsFor(u.name)}
+                            </span>
+                        ))}
+                    </div>
+                    <span>{onlineUsers.map((u) => u.name).join(", ")} also here</span>
+                </div>
+            )}
         </header>
 
         {error && <p className="error-text" style={{ padding: "0.5rem 1.4rem 0" }}>{error}</p>}
@@ -745,6 +738,15 @@ function DocumentEditorContent() {
         <div style={{ display: "flex", alignItems: "stretch", flex: 1, minHeight: 0 }}>
             <div ref={editorWrapperRef} style={{ flex: 1, position: "relative", overflowY: "auto" }}>
                 <div className="editor-canvas">
+                    {canEdit && (
+                        <div className="editor-tools">
+                            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
+                            <button type="button" className="text-action" onClick={() => fileInputRef.current?.click()} disabled={isUploadingImage}>
+                                {isUploadingImage ? 'Uploading…' : '+ Add image'}
+                            </button>
+                            {uploadError && <span className="error-text">{uploadError}</span>}
+                        </div>
+                    )}
                     <EditorContent editor={editor} />
                     {!synced && !error && <p className="muted">Loading your notes…</p>}
                 </div>

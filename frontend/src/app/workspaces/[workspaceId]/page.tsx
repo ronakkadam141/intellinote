@@ -141,6 +141,8 @@ function WorkspaceHomeContent() {
     const [inviteError, setInviteError] = useState<string | null>(null);
     const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
+    const [roleChange, setRoleChange] = useState<{ memberId: string; name: string; role: "owner" | "editor" | "viewer" } | null>(null);
+    const [roleNotice, setRoleNotice] = useState("");
     const [memberActionPending, setMemberActionPending] = useState<string | null>(null);
     const [memberActionError, setMemberActionError] = useState<string | null>(null);
 
@@ -302,13 +304,6 @@ function WorkspaceHomeContent() {
             return;
         }
 
-        if (newRole === "owner") {
-            const confirmed = window.confirm(
-                `Make ${target.user.displayName} an owner? Owners have full control over this workspace, including removing other members.`
-            );
-            if (!confirmed) return;
-        }
-
         setMemberActionPending(memberId);
         setMemberActionError(null);
 
@@ -318,6 +313,7 @@ function WorkspaceHomeContent() {
                 { role: newRole }
             );
             setMembers((prev) => sortMembers(prev.map((m) => (m.memberId === memberId ? { ...m, role: newRole } : m))));
+            setRoleNotice(`${target.user.displayName} is now ${newRole === "viewer" ? "a viewer" : `an ${newRole}`}.`);
         } catch (err) {
             setMemberActionError(err instanceof ApiError ? err.message : "Failed to update role.");
         } finally {
@@ -948,7 +944,10 @@ function WorkspaceHomeContent() {
                                             <select
                                                 value={m.role}
                                                 disabled={memberActionPending === m.memberId}
-                                                onChange={(e) => handleChangeRole(m.memberId, e.target.value as "owner" | "editor" | "viewer")}
+                                                onChange={(e) => {
+                                                    setRoleNotice("");
+                                                    setRoleChange({ memberId: m.memberId, name: m.user.displayName ?? m.user.email, role: e.target.value as "owner" | "editor" | "viewer" });
+                                                }}
                                                 style={{
                                                     background: "var(--surface)",
                                                     color: "var(--text)",
@@ -1003,6 +1002,7 @@ function WorkspaceHomeContent() {
                     </div>
                 )}
                 {inviteError && <p className="error-text" style={{ marginTop: "0.4rem" }}>{inviteError}</p>}
+                {roleNotice && <p className="muted" role="status" style={{ marginTop: "0.4rem" }}>{roleNotice}</p>}
                 {inviteSuccess && <p className="muted" style={{ marginTop: "0.4rem" }}>{inviteSuccess}</p>}
                 {workspaceRole === "owner" && (
                     <div className="danger-zone">
@@ -1010,6 +1010,23 @@ function WorkspaceHomeContent() {
                         <button className="btn-danger" onClick={() => openHardDeleteConfirm("workspace", workspaceId, workspaceName)}>
                             Delete workspace
                         </button>
+                    </div>
+                )}
+
+                {roleChange && (
+                    <div className="modal-overlay">
+                        <div className="modal-dialog">
+                            <h3 style={{ marginTop: 0 }}>Change role?</h3>
+                            <p className="muted">
+                                <strong>{roleChange.name}</strong> will become {roleChange.role === "viewer" ? "a viewer, who can read but not edit" : roleChange.role === "editor" ? "an editor, who can create and edit notes" : "an owner, with full control including removing members"}.
+                            </p>
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+                                <button type="button" className="btn-secondary" onClick={() => setRoleChange(null)}>Cancel</button>
+                                <button type="button" className="btn-primary" style={{ width: "auto" }} onClick={() => { handleChangeRole(roleChange.memberId, roleChange.role); setRoleChange(null); }}>
+                                    Change role
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
 
