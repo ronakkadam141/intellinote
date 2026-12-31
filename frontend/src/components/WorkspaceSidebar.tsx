@@ -37,7 +37,7 @@ function DocIcon() {
 export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string }) {
     const params = useParams<{ documentId?: string }>();
     const activeDocumentId = params?.documentId;
-    const { logout } = useAuth();
+    const { user, logout } = useAuth();
 
     const [workspaceName, setWorkspaceName] = useState<string | null>(null);
     const [memberCount, setMemberCount] = useState<number | null>(null);
@@ -186,7 +186,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                         key={doc.id}
                         href={`/workspaces/${workspaceId}/documents/${doc.id}`}
                         className={`sidebar-doc ${doc.id === activeDocumentId ? 'active' : ''}`}
-                        style={{ paddingLeft: 24 + depth * 14 }}
+                        style={{ paddingLeft: 28 + depth * 14 }}
                     >
                         <DocIcon />
                         <span className="sidebar-row-label">{doc.title || 'Untitled'}</span>
@@ -207,10 +207,14 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 <span className="sidebar-brand-name">IntelliNote</span>
             </div>
 
+            <Link href="/workspaces" className="sidebar-back">← All workspaces</Link>
+            <Link href={`/workspaces/${workspaceId}`} className="sidebar-ws">
+                <span className="sidebar-ws-name">{workspaceName ?? '…'}</span>
+                <span className="muted">{memberCount != null && `${memberCount} member${memberCount === 1 ? '' : 's'}`}</span>
+            </Link>
+
             <div className="sidebar-workspace-row">
-                <Link href="/workspaces" className="section-label sidebar-workspace-link" style={{ margin: 0 }}>
-                    {workspaceName ?? '…'}
-                </Link>
+                <span className="section-label" style={{ margin: 0 }}>Notes</span>
                 <div ref={createMenuRef} style={{ position: "relative" }}>
                     <button
                         className="sidebar-add-btn"
@@ -254,9 +258,12 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 {renderLevel('root', 0)}
             </div>
 
-            <div className="sidebar-footer" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>{memberCount != null && `${memberCount} member${memberCount === 1 ? '' : 's'}`}</span>
-                <button type="button" className="btn-secondary" onClick={logout}>Log out</button>
+            <div className="sidebar-footer sidebar-user">
+                <span className="avatar-circle" style={{ background: 'var(--accent)' }}>
+                    {(user?.displayName || user?.email || '?').slice(0, 2).toUpperCase()}
+                </span>
+                <span className="sidebar-user-name">{user?.displayName || user?.email}</span>
+                <button type="button" className="text-action" onClick={logout}>Log out</button>
             </div>
         </aside>
     );

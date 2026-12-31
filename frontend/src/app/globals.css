@@ -805,3 +805,12 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .modal-dialog p { margin: 0 0 1.25rem; font-size: 14px; line-height: 1.6; }
 .modal-dialog input { padding: 0.65rem 0.75rem; }
 .modal-dialog input + * { margin-top: 0.5rem; }
+
+.sidebar-back { border: none; padding: 0 1rem; font-size: 12px; color: var(--text-muted); }
+.sidebar-ws { display: flex; flex-direction: column; margin: 0.6rem 0.75rem 1rem; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; }
+.sidebar-ws:hover { border-color: var(--border-strong); }
+.sidebar-ws-name { font-family: var(--font-display); font-size: 16px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-add-btn { font-size: 18px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; }
+.sidebar-row, .sidebar-doc { font-size: 14px; padding-top: 7px; padding-bottom: 7px; border-radius: 6px; }
+.sidebar-user { display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 1rem; }
+.sidebar-user-name { flex: 1; min-width: 0; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
