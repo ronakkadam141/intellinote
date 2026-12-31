@@ -814,3 +814,5 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .sidebar-row, .sidebar-doc { font-size: 14px; padding-top: 7px; padding-bottom: 7px; border-radius: 6px; }
 .sidebar-user { display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 1rem; }
 .sidebar-user-name { flex: 1; min-width: 0; font-size: 13px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sidebar-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-strong); pointer-events: none; }

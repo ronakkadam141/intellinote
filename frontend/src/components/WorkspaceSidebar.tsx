@@ -174,9 +174,14 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                                 <FolderIcon />
                                 <span className="sidebar-row-label">{folder.name}</span>
                             </button>
-                            {isOpen && (childrenLoading
-                                ? <div className="sidebar-loading" style={{ paddingLeft: 24 + depth * 14 }}>Loading…</div>
-                                : renderLevel(folder.id, depth + 1))}
+                            {isOpen && (
+                                <div style={{ position: "relative" }}>
+                                    {childrenLoading
+                                        ? <div className="sidebar-loading" style={{ paddingLeft: 24 + depth * 14 }}>Loading…</div>
+                                        : renderLevel(folder.id, depth + 1)}
+                                    <span className="sidebar-guide" style={{ left: 16 + depth * 14 }} />
+                                </div>
+                            )}
                         </div>
                     );
                 })}
