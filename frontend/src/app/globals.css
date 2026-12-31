@@ -830,3 +830,7 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 
 .editor-canvas { max-width: 960px; padding: 1.5rem 3rem 3rem; }
 .editor-canvas .ProseMirror { min-height: calc(100vh - 260px); cursor: text; }
+
+.sidebar-row.selected { background: rgba(199, 123, 63, 0.15); color: var(--text); }
+.sidebar-notes-label { margin: 0; padding: 0; border: none; background: transparent; cursor: pointer; }
+.sidebar-create-target { display: block; padding: 4px 10px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }

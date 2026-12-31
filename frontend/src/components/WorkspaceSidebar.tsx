@@ -111,6 +111,21 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         return () => window.removeEventListener('tree-changed', reload);
     }, [expandedFolders, loadChildren]);
 
+    // The folder new items go into; null means the top level.
+    const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
+
+    // Open and select; clicking the selected folder again closes and deselects it.
+    function clickFolder(id: string, name: string) {
+        const isOpen = expandedFolders.has(id);
+        if (isOpen && selected?.id === id) {
+            setSelected(null);
+            toggleFolder(id);
+            return;
+        }
+        setSelected({ id, name });
+        if (!isOpen) toggleFolder(id);
+    }
+
     function toggleFolder(folderId: string) {
         setExpandedFolders((prev) => {
             const next = new Set(prev);
@@ -140,9 +155,9 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         setCreateError(null);
         try {
             if (creatingType === 'folder') {
-                await apiClient.post(`/api/workspaces/${workspaceId}/folders`, { name });
+                await apiClient.post(`/api/workspaces/${workspaceId}/folders`, { name, parentFolderId: selected?.id ?? null });
             } else {
-                await apiClient.post(`/api/workspaces/${workspaceId}/documents`, { title: name });
+                await apiClient.post(`/api/workspaces/${workspaceId}/documents`, { title: name, folderId: selected?.id ?? null });
             }
             setCreatingType(null);
             setCreateName("");
@@ -166,9 +181,10 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                     return (
                         <div key={folder.id}>
                             <button
-                                className="sidebar-row"
+                                className={`sidebar-row ${selected?.id === folder.id ? 'selected' : ''}`}
+                                aria-expanded={isOpen}
                                 style={{ paddingLeft: 10 + depth * 14 }}
-                                onClick={() => toggleFolder(folder.id)}
+                                onClick={() => clickFolder(folder.id, folder.name)}
                             >
                                 <span className="sidebar-chevron">{isOpen ? '▾' : '▸'}</span>
                                 <FolderIcon />
@@ -219,7 +235,9 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
             </Link>
 
             <div className="sidebar-workspace-row">
-                <span className="section-label" style={{ margin: 0 }}>Notes</span>
+                <button type="button" className="sidebar-notes-label section-label" onClick={() => setSelected(null)} title="Select the top level">
+                    Notes
+                </button>
                 <div ref={createMenuRef} style={{ position: "relative" }}>
                     <button
                         className="sidebar-add-btn"
@@ -231,6 +249,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                     </button>
                     {createMenuOpen && (
                         <div className="sidebar-create-menu">
+                            <span className="sidebar-create-target">In {selected?.name ?? 'top level'}</span>
                             <button onClick={() => startCreate('folder')}>New folder</button>
                             <button onClick={() => startCreate('document')}>New document</button>
                         </div>
@@ -244,7 +263,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                         autoFocus
                         value={createName}
                         onChange={(e) => setCreateName(e.target.value)}
-                        placeholder={creatingType === 'folder' ? 'Folder name' : 'Document title'}
+                        placeholder={`${creatingType === 'folder' ? 'Folder' : 'Note'} in ${selected?.name ?? 'top level'}`}
                         disabled={createSubmitting}
                     />
                     <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}>
