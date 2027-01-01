@@ -329,7 +329,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
 
             <div className="sidebar-workspace-row">
                 <button type="button" className="sidebar-notes-label section-label" onClick={() => { setSelected(null); router.push(`/workspaces/${workspaceId}`); }} title="Go to the top level">
-                    Notes
+                    Contents
                 </button>
                 <div ref={createMenuRef} style={{ position: "relative" }}>
                     <button

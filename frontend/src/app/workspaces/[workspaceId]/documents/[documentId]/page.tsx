@@ -8,6 +8,11 @@ import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import Collaboration from "@tiptap/extension-collaboration";
 import * as Y from "yjs";
+import { TableKit } from "@tiptap/extension-table";
+import { Mathematics } from "@tiptap/extension-mathematics";
+import "katex/dist/katex.min.css";
+import EditorToolbar from "@/components/EditorToolbar";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { WebsocketProvider } from "y-websocket";
 import RequireAuth from "@/components/RequireAuth";
 import { apiClient, ApiError } from "@/lib/apiClient";
@@ -196,12 +201,20 @@ function DocumentEditorContent() {
     const selectedImageWrapperRef = useRef<HTMLElement | null>(null);
     const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
 
+    // The formula being written; pos is set when editing an existing one.
+    const [formula, setFormula] = useState<{ latex: string; pos?: number } | null>(null);
+
     const editor = useEditor({
         immediatelyRender: false,
         extensions: [
             StarterKit.configure({ undoRedo: false }),
             Collaboration.configure({ document: ydoc, field: YJS_FIELD_NAME }),
             ResizableImage,
+            TableKit,
+            Mathematics.configure({
+                katexOptions: { throwOnError: false },
+                inlineOptions: { onClick: (node, pos) => setFormula({ latex: node.attrs.latex, pos }) },
+            }),
             CollaborationCursor.configure({
                 provider: { awareness },
                 user: {
@@ -489,7 +502,7 @@ function DocumentEditorContent() {
             const el = closestEl(target);
             const wrapperEl = el?.closest('[contenteditable="false"][draggable="true"]') as HTMLElement | null;
 
-            if (wrapperEl && editorDom.contains(wrapperEl)) {
+            if (wrapperEl?.querySelector("img") && editorDom.contains(wrapperEl)) {
                 const imgEl = wrapperEl.querySelector('img') as HTMLElement | null;
                 const rect = imgEl?.getBoundingClientRect();
                 const PAD = 12;
@@ -780,16 +793,29 @@ function DocumentEditorContent() {
 
         <div style={{ display: "flex", alignItems: "stretch", flex: 1, minHeight: 0 }}>
             <div ref={editorWrapperRef} style={{ flex: 1, position: "relative", overflowY: "auto" }}>
+                {canEdit && editor && (
+                    <>
+                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
+                        <EditorToolbar editor={editor} uploading={isUploadingImage} onImage={() => fileInputRef.current?.click()} onFormula={() => setFormula({ latex: "" })} />
+                    </>
+                )}
+                {uploadError && <p className="error-text" style={{ padding: "0 1rem" }}>{uploadError}</p>}
+                {formula && editor && (
+                    <ConfirmDialog
+                        title={formula.pos === undefined ? "Insert formula" : "Edit formula"}
+                        message="Write it in LaTeX, for example  \frac{\partial L}{\partial w}  or  \sum_{i=1}^{n} x_i^2"
+                        confirmLabel={formula.pos === undefined ? "Insert" : "Save"}
+                        initialValue={formula.latex}
+                        onConfirm={(latex) => {
+                            if (!canEdit) return;
+                            const chain = editor.chain().focus();
+                            if (formula.pos === undefined) chain.insertInlineMath({ latex }).run();
+                            else chain.updateInlineMath({ latex, pos: formula.pos }).run();
+                        }}
+                        onClose={() => setFormula(null)}
+                    />
+                )}
                 <div className="editor-canvas">
-                    {canEdit && (
-                        <div className="editor-tools">
-                            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
-                            <button type="button" className="text-action" onClick={() => fileInputRef.current?.click()} disabled={isUploadingImage}>
-                                {isUploadingImage ? 'Uploading…' : '+ Add image'}
-                            </button>
-                            {uploadError && <span className="error-text">{uploadError}</span>}
-                        </div>
-                    )}
                     <EditorContent editor={editor} />
                     {!synced && !error && <p className="muted">Loading your notes…</p>}
                 </div>

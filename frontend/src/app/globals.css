@@ -842,3 +842,16 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .drop-target { background: rgba(199, 123, 63, 0.1); border-radius: 6px; }
 .sidebar-resizer { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; touch-action: none; z-index: 20; }
 .sidebar-resizer:hover, .sidebar-resizer:active { background: var(--accent); }
+
+.editor-toolbar { position: sticky; top: 0; z-index: 15; display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.4rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+.editor-toolbar button, .editor-toolbar summary { padding: 0.3rem 0.65rem; font-size: 13px; background: transparent; border: none; border-radius: 6px; color: var(--text-muted); cursor: pointer; list-style: none; }
+.editor-toolbar button:hover:not(:disabled), .editor-toolbar summary:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.editor-toolbar details { position: relative; }
+.symbol-grid { position: absolute; top: 100%; left: 0; display: grid; grid-template-columns: repeat(8, 2.2rem); padding: 0.4rem; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 8px; }
+.editor-toolbar .symbol-grid button { padding: 0.3rem 0; font-size: 15px; color: var(--text); }
+.table-actions { display: flex; flex-wrap: wrap; margin-left: auto; }
+.ProseMirror table { border-collapse: collapse; table-layout: fixed; width: 100%; margin: 1rem 0; }
+.ProseMirror th, .ProseMirror td { border: 1px solid var(--border-strong); padding: 0.4rem 0.6rem; vertical-align: top; text-align: left; }
+.ProseMirror th { background: var(--surface-2); }
+.ProseMirror .selectedCell { background: rgba(199, 123, 63, 0.18); }
+.tiptap-mathematics-render { cursor: pointer; padding: 0 2px; }
