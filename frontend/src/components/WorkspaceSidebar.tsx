@@ -159,6 +159,61 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         if (activeDocumentId === id) router.push(`/workspaces/${workspaceId}`);
     }
 
+    // Drag a note or folder onto a folder, or onto empty space for the top level.
+    const canEdit = role === 'owner' || role === 'editor';
+    const DRAG = 'application/x-intellinote';
+    const [dropKey, setDropKey] = useState<string | null>(null);
+    const [moveError, setMoveError] = useState('');
+
+    async function move(item: Item, target: string | null) {
+        if (item.id === target) return;
+        setMoveError('');
+        try {
+            await apiClient.patch(
+                `/api/workspaces/${workspaceId}/${item.type}/${item.id}`,
+                item.type === 'folders' ? { parentFolderId: target } : { folderId: target },
+            );
+        } catch (err) {
+            setMoveError(err instanceof Error ? err.message : "Couldn't move that.");
+        }
+    }
+
+    const dragProps = (item: Item) => ({
+        draggable: canEdit,
+        onDragStart: (e: React.DragEvent) => e.dataTransfer.setData(DRAG, JSON.stringify(item)),
+        onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key !== 'Delete' || !canEdit) return;
+            e.preventDefault();
+            setDialog({ ...item, action: role === 'owner' ? 'delete' : 'archive' });
+        },
+    });
+
+    const dropProps = (target: string | null) => ({
+        onDragOver: (e: React.DragEvent) => {
+            if (!canEdit || !e.dataTransfer.types.includes(DRAG)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setDropKey(target ?? 'root');
+        },
+        onDragLeave: () => setDropKey(null),
+        onDrop: (e: React.DragEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setDropKey(null);
+            const data = e.dataTransfer.getData(DRAG);
+            if (data) move(JSON.parse(data), target);
+        },
+    });
+
+    // Resizable width, remembered in this browser.
+    const [width, setWidth] = useState(260);
+    const clampWidth = (x: number) => Math.min(420, Math.max(220, x));
+
+    useEffect(() => {
+        const saved = Number(localStorage.getItem('sidebar-width'));
+        if (saved) setWidth(clampWidth(saved));
+    }, []);
+
     function toggleFolder(folderId: string) {
         setExpandedFolders((prev) => {
             const next = new Set(prev);
@@ -212,10 +267,11 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                     const isOpen = expandedFolders.has(folder.id);
                     const childrenLoading = loadingKeys.has(folder.id) && foldersByParent[folder.id] === undefined;
                     return (
-                        <div key={folder.id}>
+                        <div key={folder.id} className={dropKey === folder.id ? 'drop-target' : undefined} {...dropProps(folder.id)}>
                             <button
                                 className={`sidebar-row ${selected?.id === folder.id ? 'selected' : ''}`}
                                 aria-expanded={isOpen}
+                                {...dragProps({ type: 'folders', id: folder.id, name: folder.name })}
                                 style={{ paddingLeft: 10 + depth * 14 }}
                                 onClick={() => clickFolder(folder.id, folder.name)}
                                 onContextMenu={(e) => openMenu(e, { type: 'folders', id: folder.id, name: folder.name })}
@@ -239,6 +295,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 {docs.map((doc) => (
                     <Link
                         key={doc.id}
+                        {...dragProps({ type: 'documents', id: doc.id, name: doc.title || 'Untitled' })}
                         href={`/workspaces/${workspaceId}/documents/${doc.id}`}
                         className={`sidebar-doc ${doc.id === activeDocumentId ? 'active' : ''}`}
                         style={{ paddingLeft: 28 + depth * 14 }}
@@ -257,7 +314,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
     }
 
     return (
-        <aside style={{ width: 240, flexShrink: 0, borderRight: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column" }}>
+        <aside style={{ position: "relative", width, flexShrink: 0, borderRight: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column" }}>
             <div className="sidebar-brand">
                 <div className="sidebar-logo"><SparkleIcon /></div>
                 <span className="sidebar-brand-name">IntelliNote</span>
@@ -313,7 +370,8 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                 </form>
             )}
 
-            <div className="sidebar-tree">
+            <div className={`sidebar-tree ${dropKey === 'root' ? 'drop-target' : ''}`} {...dropProps(null)}>
+                {moveError && <p className="error-text" style={{ fontSize: 12 }}>{moveError}</p>}
                 {renderLevel('root', 0)}
             </div>
 
@@ -352,6 +410,15 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                     onClose={() => setDialog(null)}
                 />
             )}
+
+            <div
+                className="sidebar-resizer"
+                title="Drag to resize. Double-click to reset."
+                onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }}
+                onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(clampWidth(e.clientX)); }}
+                onPointerUp={(e) => localStorage.setItem('sidebar-width', String(clampWidth(e.clientX)))}
+                onDoubleClick={() => { setWidth(260); localStorage.removeItem('sidebar-width'); }}
+            />
         </aside>
     );
 }
