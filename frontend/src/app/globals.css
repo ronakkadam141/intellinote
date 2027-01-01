@@ -855,3 +855,13 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .ProseMirror th { background: var(--surface-2); }
 .ProseMirror .selectedCell { background: rgba(199, 123, 63, 0.18); }
 .tiptap-mathematics-render { cursor: pointer; padding: 0 2px; }
+
+.editor-toolbar .fmt-0 { font-weight: 700; }
+.editor-toolbar .fmt-1 { font-style: italic; }
+.editor-toolbar .fmt-2 { text-decoration: underline; }
+.editor-toolbar button[aria-pressed="true"] { color: var(--accent); background: rgba(199, 123, 63, 0.15); }
+.toolbar-divider { width: 1px; margin: 0.25rem 0.4rem; background: var(--border-strong); }
+/* Tailwind's reset removes these by default. */
+.ProseMirror ul { list-style: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+.ProseMirror ol { list-style: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+.ProseMirror blockquote { border-left: 3px solid var(--accent); padding-left: 0.9rem; margin: 0.75rem 0; color: var(--text-muted); }
