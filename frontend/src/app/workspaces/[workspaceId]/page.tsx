@@ -247,7 +247,7 @@ function WorkspaceHomeContent() {
     }, []);
 
     useEffect(() => {
-        const onChange = () => { refreshActiveView(); };
+        const onChange = () => { refreshActiveView(); if (showArchived) loadArchivedItems(); };
         window.addEventListener("tree-changed", onChange);
         return () => window.removeEventListener("tree-changed", onChange);
     });
