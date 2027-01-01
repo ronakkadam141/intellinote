@@ -28,8 +28,8 @@ export default function EditorToolbar({ editor, uploading, onImage, onFormula }:
     return (
         // Keeping the mouse-down default off preserves the cursor position in the note.
         <div className="editor-toolbar" onMouseDown={(e) => e.preventDefault()}>
-            <button type="button" onClick={onImage} disabled={uploading}>{uploading ? "Uploading…" : "Image"}</button>
-            <button type="button" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Table</button>
+            <button type="button" onClick={onImage} disabled={uploading}>{uploading ? "Uploading…" : "Insert Image"}</button>
+            <button type="button" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} disabled={inTable}>Insert Table</button>
             <button type="button" onClick={onFormula}>Formula</button>
             <details ref={symbolsRef}>
                 <summary>Symbols</summary>
