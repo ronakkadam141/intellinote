@@ -117,6 +117,43 @@ function DocumentEditorContent() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [folderId, setFolderId] = useState<string | null>(null);
+    const [workspaceName, setWorkspaceName] = useState("Workspace");
+    const [trail, setTrail] = useState<{ id: string; name: string }[]>([]);
+    const [treeVersion, setTreeVersion] = useState(0);
+
+    // Keep the path correct when this note or its folders are moved or renamed.
+    useEffect(() => {
+        const onChange = () => setTreeVersion((v) => v + 1);
+        window.addEventListener("tree-changed", onChange);
+        return () => window.removeEventListener("tree-changed", onChange);
+    }, []);
+
+    useEffect(() => {
+        if (!treeVersion) return;
+        apiClient.get<{ document: DocumentDetail }>(`/api/workspaces/${workspaceId}/documents/${documentId}`)
+            .then((res) => setFolderId(res.document.folderId))
+            .catch(() => {});
+    }, [treeVersion, workspaceId, documentId]);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadPath() {
+            const { workspace } = await apiClient.get<{ workspace: { name: string } }>(`/api/workspaces/${workspaceId}`);
+            const path: { id: string; name: string }[] = [];
+            let id = folderId;
+            while (id) {
+                const { folder }: { folder: { id: string; name: string; parentFolderId: string | null } } =
+                    await apiClient.get(`/api/workspaces/${workspaceId}/folders/${id}`);
+                path.unshift(folder);
+                id = folder.parentFolderId;
+            }
+            if (cancelled) return;
+            setWorkspaceName(workspace.name);
+            setTrail(path);
+        }
+        loadPath().catch(() => {});
+        return () => { cancelled = true; };
+    }, [workspaceId, folderId, treeVersion]);
 
     const [title, setTitle] = useState("");
     const [titleStatus, setTitleStatus] = useState<TitleStatus>("idle");
@@ -691,9 +728,13 @@ function DocumentEditorContent() {
         <header className="doc-header">
             <div className="doc-header-row">
                 <div className="breadcrumb" style={{ flex: 1 }}>
-                    <Link href={`/workspaces/${workspaceId}${folderId ? `?folderId=${folderId}` : ""}`} className="breadcrumb-link">
-                        Workspace
-                    </Link>
+                    <Link href={`/workspaces/${workspaceId}`} className="breadcrumb-link">{workspaceName}</Link>
+                    {trail.map((f) => (
+                        <span key={f.id}>
+                            <span className="breadcrumb-sep">›</span>
+                            <Link href={`/workspaces/${workspaceId}?folderId=${f.id}`} className="breadcrumb-link">{f.name}</Link>
+                        </span>
+                    ))}
                     <span className="breadcrumb-sep">›</span>
                     <span className="breadcrumb-current">{title || "Untitled"}</span>
                 </div>

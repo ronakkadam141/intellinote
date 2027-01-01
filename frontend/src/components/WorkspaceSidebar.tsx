@@ -124,6 +124,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
             return;
         }
         setSelected({ id, name });
+        router.push(`/workspaces/${workspaceId}?folderId=${id}`);
         if (!isOpen) toggleFolder(id);
     }
 
@@ -327,7 +328,7 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
             </Link>
 
             <div className="sidebar-workspace-row">
-                <button type="button" className="sidebar-notes-label section-label" onClick={() => setSelected(null)} title="Select the top level">
+                <button type="button" className="sidebar-notes-label section-label" onClick={() => { setSelected(null); router.push(`/workspaces/${workspaceId}`); }} title="Go to the top level">
                     Notes
                 </button>
                 <div ref={createMenuRef} style={{ position: "relative" }}>

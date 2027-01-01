@@ -765,12 +765,12 @@ function WorkspaceHomeContent() {
         <div className="page-container">
                 <Link href="/workspaces" className="back-link">← All workspaces</Link>
 
-                <h1 style={{ marginTop: "0.6rem" }}>{workspaceName || "Workspace"}</h1>
+                <h1 style={{ marginTop: "0.6rem" }}>{activeFolderId ? breadcrumbs[breadcrumbs.length - 1]?.name ?? "Folder" : workspaceName || "Workspace"}</h1>
                 {error && <p className="error-text">{error}</p>}
 
                 {activeFolderId && (
                     <div className="breadcrumb" style={{ marginTop: "0.5rem" }}>
-                        <Link href={`/workspaces/${workspaceId}`} className="breadcrumb-link">Root</Link>
+                        <Link href={`/workspaces/${workspaceId}`} className="breadcrumb-link">{workspaceName || "Workspace"}</Link>
                         {breadcrumbs.map((crumb, index) => {
                             const isCurrent = index === breadcrumbs.length - 1;
                             return (
@@ -882,6 +882,7 @@ function WorkspaceHomeContent() {
                     </>
                 )}
 
+                {!activeFolderId && (<>
                 <p className="section-label">Members</p>
                 {memberActionError && <p className="error-text">{memberActionError}</p>}
                 <div style={{ marginBottom: "0.5rem" }}>
@@ -1008,6 +1009,8 @@ function WorkspaceHomeContent() {
                         </button>
                     </div>
                 )}
+
+                </>)}
 
                 {roleChange && (
                     <div className="modal-overlay">
