@@ -173,7 +173,7 @@ function DocumentEditorContent() {
     const [ydoc] = useState(() => new Y.Doc());
     const [awareness] = useState(() => new awarenessProtocol.Awareness(ydoc));
     const { user } = useAuth();
-    const [selectedText, setSelectedText] = useState("");
+    const [, setSelectedText] = useState("");
 
     const [tabs, setTabs] = useState<AiResultTab[]>([]);
     const [formError, setFormError] = useState<string | null>(null);
