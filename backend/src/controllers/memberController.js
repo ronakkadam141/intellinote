@@ -1,4 +1,8 @@
 const User = require('../models/User');
+const Workspace = require('../models/Workspace');
+const { notify } = require('../lib/events');
+
+const nameOf = async (workspaceId) => (await Workspace.findById(workspaceId).select('name').lean())?.name || 'a workspace';
 const WorkspaceMember = require('../models/WorkspaceMember');
 const { revokeAccess } = require('../lib/yjsServer');
 
@@ -124,6 +128,7 @@ const updateMemberRole = async(req,res,next)=>{
         await targetMembership.save();
 
         revokeAccess(workspaceId, targetMembership.userId);        
+        await notify(targetMembership.userId, `Your role in ${await nameOf(workspaceId)} is now ${role}.`, { roleChanged: workspaceId });
 
         return res.status(200).json({
             success:true,
@@ -203,6 +208,7 @@ const removeMember = async(req,res,next)=>{
         await WorkspaceMember.deleteOne({ _id:memberId});
         
         revokeAccess(workspaceId, targetMembership.userId);
+        await notify(targetMembership.userId, `You were removed from ${await nameOf(workspaceId)}.`, { removedFrom: workspaceId });
 
         return res.status(200).json({
             success:true,

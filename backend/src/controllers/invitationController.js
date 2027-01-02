@@ -2,6 +2,16 @@ const mongoose = require('mongoose');
 const Invitation = require('../models/Invitation');
 const User = require('../models/User');
 const WorkspaceMember = require('../models/WorkspaceMember');
+const Workspace = require('../models/Workspace');
+const { push, notify } = require('../lib/events');
+
+async function tellSender(invite, inviteeId, verb) {
+    const [who, workspace] = await Promise.all([
+        User.findById(inviteeId).select('displayName').lean(),
+        Workspace.findById(invite.workspaceId).select('name').lean(),
+    ]);
+    await notify(invite.inviterId, `${who?.displayName || 'Someone'} ${verb} your invitation to ${workspace?.name || 'your workspace'}.`);
+}
 
 const MAX_PENDING_FROM_SENDER = 3;
 const MAX_PENDING_TOTAL = 20;
@@ -49,6 +59,7 @@ async function sendInvite(req, res, next) {
             { inviterId: req.user.id, role, status: 'pending' },
             { upsert: true },
         );
+        push(invitee._id);
         return res.status(201).json({ success: true, data: { invited: invitee.displayName } });
     } catch (err) {
         return next(err);
@@ -90,7 +101,9 @@ const respond = (accept) => async (req, res, next) => {
 
         if (!accept) {
             const declined = await Invitation.findOneAndUpdate(mine, { status: 'declined' });
-            return declined ? res.status(200).json({ success: true, data: {} }) : gone();
+            if (!declined) return gone();
+            await tellSender(declined, req.user.id, 'declined');
+            return res.status(200).json({ success: true, data: {} });
         }
 
         const invite = await Invitation.findOne(mine);
@@ -105,6 +118,7 @@ const respond = (accept) => async (req, res, next) => {
             );
         }
         await invite.deleteOne();
+        if (stillValid) await tellSender(invite, req.user.id, 'accepted');
         return stillValid ? res.status(200).json({ success: true, data: {} }) : gone();
     } catch (err) {
         return next(err);

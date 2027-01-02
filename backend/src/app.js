@@ -9,6 +9,7 @@ const memberRoutes=require('./routes/member');
 const workspaceRoutes=require('./routes/workspace');
 const aiRoutes = require('./routes/ai');
 const invitationRoutes = require('./routes/invitations');
+const eventRoutes = require('./routes/events');
 const imageRoutes = require('./routes/images')
 const workspaceMembersRoutes= require('./routes/workspaceMembers');
 const app = express();
@@ -41,6 +42,7 @@ app.get("/", (req, res) => {
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/invitations", invitationRoutes);
+app.use("/api/events", eventRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/workspaces/:workspaceId/members", memberRoutes);
 app.use("/api/workspaces/:workspaceId/folders",folderRoutes);

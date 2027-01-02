@@ -37,6 +37,13 @@ function WorkspacesContent() {
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
 
+    const [liveVersion, setLiveVersion] = useState(0);
+    useEffect(() => {
+        const onUpdate = () => setLiveVersion((v) => v + 1);
+        window.addEventListener("live-update", onUpdate);
+        return () => window.removeEventListener("live-update", onUpdate);
+    }, []);
+
     const [version, setVersion] = useState(0); // bumps after joining a workspace
 
     useEffect(() => {
@@ -55,7 +62,7 @@ function WorkspacesContent() {
         return () => {
             cancelled = true;
         };
-    }, [version]);
+    }, [version, liveVersion]);
 
     async function handleCreate(e: FormEvent) {
         e.preventDefault();

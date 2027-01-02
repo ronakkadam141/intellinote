@@ -142,6 +142,13 @@ function WorkspaceHomeContent() {
     const [inviteError, setInviteError] = useState<string | null>(null);
     const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
+    const [liveVersion, setLiveVersion] = useState(0);
+    useEffect(() => {
+        const onUpdate = () => setLiveVersion((v) => v + 1);
+        window.addEventListener("live-update", onUpdate);
+        return () => window.removeEventListener("live-update", onUpdate);
+    }, []);
+
     const [roleChange, setRoleChange] = useState<{ memberId: string; name: string; role: "owner" | "editor" | "viewer" } | null>(null);
     const [roleNotice, setRoleNotice] = useState("");
     const [memberActionPending, setMemberActionPending] = useState<string | null>(null);
@@ -222,7 +229,7 @@ function WorkspaceHomeContent() {
         return () => {
             cancelled = true;
         };
-    }, [workspaceId, activeFolderId]);
+    }, [workspaceId, activeFolderId, liveVersion]);
 
     useEffect(() => {
         function handleDocMouseDown(e: MouseEvent) {

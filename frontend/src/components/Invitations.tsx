@@ -21,8 +21,9 @@ export default function Invitations({ onAccepted }: { onAccepted: () => void }) 
     useEffect(() => {
         try { setDismissed(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]")); } catch {}
         load();
-        const timer = setInterval(load, 30_000);
-        return () => clearInterval(timer);
+        const timer = setInterval(load, 30_000); // fallback if the live connection drops
+        window.addEventListener("live-update", load);
+        return () => { clearInterval(timer); window.removeEventListener("live-update", load); };
     }, [load]);
 
     async function respond(id: string, action: "accept" | "decline") {
