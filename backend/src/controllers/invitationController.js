@@ -15,7 +15,19 @@ async function tellSender(invite, inviteeId, verb) {
 
 const MAX_PENDING_FROM_SENDER = 3;
 const MAX_PENDING_TOTAL = 20;
-const REINVITE_WAIT_MS = 7 * 24 * 60 * 60 * 1000;
+// Wait before re-inviting, growing with each decline. The last value repeats.
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const REINVITE_WAITS = [MIN, 5 * MIN, 30 * MIN, HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 3 * DAY, 5 * DAY, 10 * DAY];
+
+const waitFor = (declines) => REINVITE_WAITS[Math.min(Math.max(declines, 1), REINVITE_WAITS.length) - 1];
+
+function describe(ms) {
+    const [size, unit] = ms >= DAY ? [DAY, 'day'] : ms >= HOUR ? [HOUR, 'hour'] : [MIN, 'minute'];
+    const n = Math.ceil(ms / size);
+    return `${n} ${unit}${n === 1 ? '' : 's'}`;
+}
 
 const fail = (res, status, code, message) =>
     res.status(status).json({ success: false, error: { code, message } });
@@ -41,8 +53,9 @@ async function sendInvite(req, res, next) {
 
         const existing = await Invitation.findOne({ workspaceId, inviteeId: invitee._id });
         if (existing?.status === 'pending') return fail(res, 409, 'ALREADY_INVITED', 'This person already has a pending invitation.');
-        if (existing && Date.now() - existing.updatedAt.getTime() < REINVITE_WAIT_MS) {
-            return fail(res, 429, 'RECENTLY_DECLINED', 'They declined recently. You can invite them again after 7 days.');
+        const waitLeft = existing ? existing.updatedAt.getTime() + waitFor(existing.declineCount) - Date.now() : 0;
+        if (waitLeft > 0) {
+            return fail(res, 429, 'RECENTLY_DECLINED', `They declined. You can invite them again in ${describe(waitLeft)}.`);
         }
 
         const pending = { inviteeId: invitee._id, status: 'pending' };
@@ -100,7 +113,7 @@ const respond = (accept) => async (req, res, next) => {
         if (!mongoose.isValidObjectId(invitationId)) return gone();
 
         if (!accept) {
-            const declined = await Invitation.findOneAndUpdate(mine, { status: 'declined' });
+            const declined = await Invitation.findOneAndUpdate(mine, { status: 'declined', $inc: { declineCount: 1 } });
             if (!declined) return gone();
             await tellSender(declined, req.user.id, 'declined');
             return res.status(200).json({ success: true, data: {} });

@@ -7,6 +7,7 @@ const invitationSchema = new mongoose.Schema(
         inviteeId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
         role: { type: String, enum: ['editor', 'viewer'], required: true },
         status: { type: String, enum: ['pending', 'declined'], default: 'pending' },
+        declineCount: { type: Number, default: 0 },
     },
     { timestamps: true },
 );
