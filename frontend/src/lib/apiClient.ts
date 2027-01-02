@@ -74,7 +74,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
 
     // Tells the sidebar and lists to refresh after a folder or document changes.
-    if (options.method !== "GET" && /\/(folders|documents)(\/[^/]+)?(\/(unarchive|permanent))?$/.test(path)) {
+    if (options.method !== "GET" && /\/(folders|documents)(\/[^/]+)?(\/(unarchive|permanent))?$|\/members\//.test(path)) {
         window.dispatchEvent(new Event("tree-changed"));
     }
 

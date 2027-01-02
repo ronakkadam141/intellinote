@@ -107,25 +107,22 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
         function reload() {
             loadedKeysRef.current.clear();
             ['root', ...expandedFolders].forEach(loadChildren);
+            apiClient.get<{ workspace: { memberCount: number } }>(`/api/workspaces/${workspaceId}`)
+                .then((res) => setMemberCount(res.workspace.memberCount))
+                .catch(() => {});
         }
         window.addEventListener('tree-changed', reload);
         return () => window.removeEventListener('tree-changed', reload);
-    }, [expandedFolders, loadChildren]);
+    }, [expandedFolders, loadChildren, workspaceId]);
 
     // The folder new items go into; null means the top level.
     const [selected, setSelected] = useState<{ id: string; name: string } | null>(null);
 
-    // Open and select; clicking the selected folder again closes and deselects it.
+    // Clicking the row opens the folder's page; the arrow only shows or hides its contents.
     function clickFolder(id: string, name: string) {
-        const isOpen = expandedFolders.has(id);
-        if (isOpen && selected?.id === id) {
-            setSelected(null);
-            toggleFolder(id);
-            return;
-        }
         setSelected({ id, name });
         router.push(`/workspaces/${workspaceId}?folderId=${id}`);
-        if (!isOpen) toggleFolder(id);
+        if (!expandedFolders.has(id)) toggleFolder(id);
     }
 
     // Right-click menu and the dialog it opens.
@@ -277,7 +274,13 @@ export default function WorkspaceSidebar({ workspaceId }: { workspaceId: string 
                                 onClick={() => clickFolder(folder.id, folder.name)}
                                 onContextMenu={(e) => openMenu(e, { type: 'folders', id: folder.id, name: folder.name })}
                             >
-                                <span className="sidebar-chevron">{isOpen ? '▾' : '▸'}</span>
+                                <span
+                                    className="sidebar-chevron"
+                                    title={isOpen ? 'Collapse' : 'Expand'}
+                                    onClick={(e) => { e.stopPropagation(); toggleFolder(folder.id); }}
+                                >
+                                    {isOpen ? '▾' : '▸'}
+                                </span>
                                 <FolderIcon />
                                 <span className="sidebar-row-label">{folder.name}</span>
                             </button>

@@ -202,7 +202,7 @@ function DocumentEditorContent() {
     const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
 
     // The formula being written; pos is set when editing an existing one.
-    const [formula, setFormula] = useState<{ latex: string; pos?: number } | null>(null);
+    const [formula, setFormula] = useState<{ latex: string; pos?: number; block?: boolean } | null>(null);
 
     const editor = useEditor({
         immediatelyRender: false,
@@ -213,6 +213,7 @@ function DocumentEditorContent() {
             TableKit,
             Mathematics.configure({
                 katexOptions: { throwOnError: false },
+                blockOptions: { onClick: (node, pos) => setFormula({ latex: node.attrs.latex, pos, block: true }) },
                 inlineOptions: { onClick: (node, pos) => setFormula({ latex: node.attrs.latex, pos }) },
             }),
             CollaborationCursor.configure({
@@ -796,7 +797,14 @@ function DocumentEditorContent() {
                 {canEdit && editor && (
                     <>
                         <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFileSelected} style={{ display: 'none' }} />
-                        <EditorToolbar editor={editor} uploading={isUploadingImage} onImage={() => fileInputRef.current?.click()} onFormula={() => setFormula({ latex: "" })} />
+                        <EditorToolbar editor={editor} uploading={isUploadingImage} onImage={() => fileInputRef.current?.click()} onFormula={() => {
+                            // With a formula selected, edit it instead of adding a second one beside it.
+                            const selection = editor.state.selection;
+                            const node = selection instanceof NodeSelection ? selection.node : null;
+                            setFormula(node && /Math$/.test(node.type.name)
+                                ? { latex: node.attrs.latex, pos: selection.from, block: node.type.name === "blockMath" }
+                                : { latex: "" });
+                        }} />
                     </>
                 )}
                 {uploadError && <p className="error-text" style={{ padding: "0 1rem" }}>{uploadError}</p>}
@@ -810,6 +818,7 @@ function DocumentEditorContent() {
                             if (!canEdit) return;
                             const chain = editor.chain().focus();
                             if (formula.pos === undefined) chain.insertInlineMath({ latex }).run();
+                            else if (formula.block) chain.updateBlockMath({ latex, pos: formula.pos }).run();
                             else chain.updateInlineMath({ latex, pos: formula.pos }).run();
                         }}
                         onClose={() => setFormula(null)}
