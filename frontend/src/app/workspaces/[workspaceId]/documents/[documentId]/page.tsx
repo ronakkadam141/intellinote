@@ -106,6 +106,11 @@ function initialsFor(name: string): string {
     return name.trim().slice(0, 2).toUpperCase() || "?";
 }
 
+// Removes $…$, \[…\] or \(…\) around pasted LaTeX.
+function stripMathDelimiters(text: string): string {
+    return text.trim().replace(/^(\$\$?|\\\[|\\\()|(\$\$?|\\\]|\\\))$/g, '').trim();
+}
+
 function extractErrorMessage(err: unknown): string {
     if (err instanceof ApiError && err.status === 429) {
         return 'Too many AI requests — please wait a few minutes and try again.';
@@ -202,7 +207,7 @@ function DocumentEditorContent() {
     const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
 
     // The formula being written; pos is set when editing an existing one.
-    const [formula, setFormula] = useState<{ latex: string; pos?: number; block?: boolean } | null>(null);
+    const [formula, setFormula] = useState<{ latex: string; pos?: number; to?: number; block?: boolean } | null>(null);
 
     const editor = useEditor({
         immediatelyRender: false,
@@ -606,6 +611,12 @@ function DocumentEditorContent() {
         saveTitle(title);
     }
 
+    function replaceWithFormula(from: number, to: number, latex: string) {
+        if (!editor || !canEdit || !latex) return;
+        editor.chain().focus().insertContentAt({ from, to }, { type: 'inlineMath', attrs: { latex } }).run();
+        setSelectionToolbar(null);
+    }
+
     const handleTextAction = async (action: TextAction) => {
         if (!selectionToolbar) {
             setFormError('Select some text first.');
@@ -803,21 +814,28 @@ function DocumentEditorContent() {
                             const node = selection instanceof NodeSelection ? selection.node : null;
                             setFormula(node && /Math$/.test(node.type.name)
                                 ? { latex: node.attrs.latex, pos: selection.from, block: node.type.name === "blockMath" }
-                                : { latex: "" });
+                                : selection.empty || !selection.$from.sameParent(selection.$to)
+                                    ? { latex: "" }
+                                    : {
+                                        latex: stripMathDelimiters(editor.state.doc.textBetween(selection.from, selection.to)),
+                                        pos: selection.from,
+                                        to: selection.to,
+                                    });
                         }} />
                     </>
                 )}
                 {uploadError && <p className="error-text" style={{ padding: "0 1rem" }}>{uploadError}</p>}
                 {formula && editor && (
                     <ConfirmDialog
-                        title={formula.pos === undefined ? "Insert formula" : "Edit formula"}
+                        title={formula.pos === undefined || formula.to !== undefined ? "Insert formula" : "Edit formula"}
                         message="Write it in LaTeX, for example  \frac{\partial L}{\partial w}  or  \sum_{i=1}^{n} x_i^2"
-                        confirmLabel={formula.pos === undefined ? "Insert" : "Save"}
+                        confirmLabel={formula.pos === undefined || formula.to !== undefined ? "Insert" : "Save"}
                         initialValue={formula.latex}
                         onConfirm={(latex) => {
                             if (!canEdit) return;
                             const chain = editor.chain().focus();
-                            if (formula.pos === undefined) chain.insertInlineMath({ latex }).run();
+                            if (formula.to !== undefined && formula.pos !== undefined) replaceWithFormula(formula.pos, formula.to, stripMathDelimiters(latex));
+                            else if (formula.pos === undefined) chain.insertInlineMath({ latex }).run();
                             else if (formula.block) chain.updateBlockMath({ latex, pos: formula.pos }).run();
                             else chain.updateInlineMath({ latex, pos: formula.pos }).run();
                         }}
@@ -971,11 +989,25 @@ function DocumentEditorContent() {
                 className="selection-toolbar"
                 style={{ top: selectionToolbar.top - 44, left: selectionToolbar.left }}
             >
-                {TEXT_ACTIONS.map(({ action, label }) => (
-                    <button key={action} onClick={() => handleTextAction(action)} title={label}>
-                        {label}
+                <div className="ai-menu">
+                    <button type="button" aria-haspopup="menu">AI actions ▾</button>
+                    <div className="ai-menu-list" role="menu">
+                        {TEXT_ACTIONS.map(({ action, label }) => (
+                            <button key={action} type="button" role="menuitem" onClick={() => handleTextAction(action)}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                {canEdit && (
+                    <button
+                        type="button"
+                        title="Turn the selected LaTeX into a formula"
+                        onClick={() => replaceWithFormula(selectionToolbar.from, selectionToolbar.to, stripMathDelimiters(selectionToolbar.text))}
+                    >
+                        Make formula
                     </button>
-                ))}
+                )}
             </div>
         )}
     </div>
