@@ -5,6 +5,7 @@ import Link from "next/link";
 import RequireAuth from "@/components/RequireAuth";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
+import Invitations from "@/components/Invitations";
 import SparkleIcon from "@/components/icons/SparkleIcon";
 
 interface Workspace {
@@ -36,6 +37,8 @@ function WorkspacesContent() {
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
 
+    const [version, setVersion] = useState(0); // bumps after joining a workspace
+
     useEffect(() => {
         let cancelled = false;
         apiClient
@@ -52,7 +55,7 @@ function WorkspacesContent() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [version]);
 
     async function handleCreate(e: FormEvent) {
         e.preventDefault();
@@ -91,6 +94,8 @@ function WorkspacesContent() {
                     <button type="button" className="btn-secondary" onClick={logout}>Log out</button>
                 </div>
             </header>
+
+            <Invitations onAccepted={() => setVersion((v) => v + 1)} />
 
             <main className="page-container">
                 <h1>Your workspaces</h1>

@@ -360,12 +360,11 @@ function WorkspaceHomeContent() {
         setInviteSuccess(null);
 
         try {
-            const { member } = await apiClient.post<{ member: WorkspaceMemberEntry }>(
+            const { invited } = await apiClient.post<{ invited: string }>(
                 `/api/workspaces/${workspaceId}/members/invite`,
-                { email: inviteEmail.trim(), role: inviteRole }
+                { identifier: inviteEmail.trim(), role: inviteRole }
             );
-            setMembers((prev) => sortMembers([...prev, member]));
-            setInviteSuccess(`${member.user.displayName} added as ${member.role}.`);
+            setInviteSuccess(`Invitation sent to ${invited}.`);
             setInviteEmail("");
         } catch (err) {
             // Surfaces the backend's specific error codes (USER_NOT_FOUND,
@@ -982,8 +981,8 @@ function WorkspaceHomeContent() {
                     <div className="invite-block">
                         <form onSubmit={handleInvite} className="create-box">
                             <input
-                                type="email"
-                                placeholder="Invite by email"
+                                type="text"
+                                placeholder="Invite by email or username"
                                 value={inviteEmail}
                                 onChange={(e) => setInviteEmail(e.target.value)}
                                 required

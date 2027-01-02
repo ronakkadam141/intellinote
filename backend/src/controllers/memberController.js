@@ -50,92 +50,6 @@ const getMembers = async(req,res,next)=>{
     }
 };
 
-/**
-
-* adds existing user to workspaace by email address 
-assumption: invitee must have an acc alr 
-
-* default role for invitees is editor which can be changed later by owner 
-
-* We do an explicit pre-check for existing membership before creating the record.
-
-*/
-
-const inviteMember = async(req, res , next)=>{
-    try{
-        const {workspaceId} = req.params;
-        const{email,role='editor'} = req.body;
-
-        const INVITABLE_ROLES=['editor','viewer'];
-        if(!INVITABLE_ROLES.includes(role)){
-            return res.status(400).json({
-                success:false,
-                error:{
-                    code:'INVALID_ROLE',
-                    message:`Role must be one of: ${INVITABLE_ROLES.join(', ')}.`
-                },
-            });
-        }
-
-        const targetUser= await User.findOne({
-            email:email.toLowerCase().trim(),
-        }).select('_id displayName email avatarUrl');
-
-        if(!targetUser){
-            return res.status(400).json({
-                success:false,
-                error:{
-                    code:'USER_NOT_FOUND',
-                    message:'No account found with the entered email.',
-                },
-            });
-        }
-
-        const existingMembership = await WorkspaceMember.findOne({
-            workspaceId,
-            userId: targetUser._id,
-        }).lean();
-
-        if(existingMembership){
-            return res.status(409).json({
-                success:false,
-                error:{
-                    code:'ALREADY_A_MEMBER',
-                    message:'This user is already in the workspace',
-                },
-            });
-        }
-
-        const membership= await WorkspaceMember.create({
-            workspaceId,
-            userId:targetUser._id,
-            role,
-            joinedAt:new Date(),
-            invitedBy:req.user.id,
-        });
-
-        return res.status(201).json({
-            success:true,
-            data:{
-                member:{
-                    memberId: membership._id,
-                    role: membership.role,
-                    joinedAt: membership.joinedAt,
-                    user: {
-                        id: targetUser._id,
-                        displayName: targetUser.displayName,
-                        email: targetUser.email,
-                        avatarUrl: targetUser.avatarUrl || null,
-                    },
-                },
-            },
-        });
-    }
-    catch(err){
-        return next(err);
-    }
-}
-
 /* 
 Change Role of workspace memebr 
 
@@ -357,7 +271,6 @@ const leaveWorkspace= async(req , res, next)=>{
 
 module.exports={
     getMembers,
-    inviteMember,
     updateMemberRole,
     removeMember,
     leaveWorkspace,

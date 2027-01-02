@@ -874,3 +874,12 @@ label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom
 .ai-menu-list { position: absolute; top: 100%; left: -5px; display: none; flex-direction: column; min-width: 160px; padding: 4px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); }
 .ai-menu:hover .ai-menu-list, .ai-menu:focus-within .ai-menu-list { display: flex; }
 .selection-toolbar .ai-menu-list button { text-align: left; }
+
+.invite-column { margin: 1.5rem auto 0; max-width: 720px; padding: 0 1rem; }
+@media (min-width: 1300px) { .invite-column { position: absolute; right: 1.5rem; top: 5rem; width: 260px; margin: 0; padding: 0; } }
+.invite-card { padding: 0.8rem 0.9rem; margin-bottom: 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.invite-card p { margin: 0 0 0.6rem; }
+.invite-actions { display: flex; gap: 0.4rem; }
+.invite-actions button { width: auto; padding: 0.3rem 0.8rem; font-size: 12px; }
+.invite-popup { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 80; width: 300px; margin: 0; padding-right: 2rem; border-color: var(--accent); }
+.invite-close { position: absolute; top: 6px; right: 8px; }
